@@ -1,6 +1,6 @@
 // Service worker: keeps the app itself on the phone so it opens with no internet.
 // When you change any app file, bump this version so phones pick up the update.
-const CACHE = 'wh-app-v6';
+const CACHE = 'wh-app-v7';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './lib/html5-qrcode.min.js', './lib/serif-600.woff2', './lib/naskh-600.woff2'];
 
 self.addEventListener('install', e => {
