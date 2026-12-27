@@ -132,7 +132,7 @@ input.bad{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-soft)}
 
 <script>
 'use strict';
-const VERSION = '2.3.2';
+const VERSION = '2.4.0';
 const DEMO_VER = 4;   // bump to reset everyone's demo data
 // Modules shown on the home screen. Phase 1 = stock take only. Set pick/label to true to switch them on.
 const MODULES = {count:true, pick:false, label:false};
@@ -202,7 +202,7 @@ const AR = {
   'Enter the qty to label':'اكتب الكمية المطلوب لصقها', 'Only {n} left to label':'متبقي {n} فقط للصق', 'Enter the qty labelled':'اكتب الكمية الملصوقة',
   'Box no.: use numbers like 65, 65-67 or 65,67':'رقم الصندوق: استخدم أرقام مثل 65 أو 65-67 أو 65,67', 'No box number?':'بدون رقم صندوق؟', 'Save without a box number?':'الحفظ بدون رقم صندوق؟',
   '{sku}: {n} pcs labelled in {d}':'{sku}: تم لصق {n} قطعة في {d}', 'Cancel this job?':'تلغي هذه المهمة؟', 'The timing for {sku} will not be saved.':'لن يتم حفظ وقت {sku}.', 'Cancel job':'إلغاء المهمة',
-  'Version {v}':'إصدار {v}', 'SKU must be one letter + 3 numbers, e.g. T002':'كود الصنف حرف واحد + 3 أرقام، مثال T002',
+  'Version {v}':'إصدار {v}', 'The supervisor cleared all earlier counts. Start counting fresh.':'المشرف مسح كل العدّ السابق. ابدأ العد من جديد.', 'SKU must be one letter + 3 numbers, e.g. T002':'كود الصنف حرف واحد + 3 أرقام، مثال T002',
   'Letter {l} is not in the master list letters ({all})':'الحرف {l} غير موجود في حروف الماستر ({all})', 'SKU format is not letter + 3 numbers':'كود الصنف ليس حرف + 3 أرقام', 'SKU letter {l} is not in SKU Letters':'حرف الصنف {l} غير موجود في قائمة الحروف', 'Supervisor view (demo)':'شاشة المشرف (تجريبي)', 'Stands in for the Google Sheet':'بديل عن Google Sheet', 'Batches':'الدفعات', 'Locations':'الأماكن', 'Results':'النتائج',
   'Each batch: one area, one person. Changes reach the phones the next time they refresh.':'كل دفعة: منطقة واحدة وشخص واحد. التغييرات تصل للموبايلات عند التحديث.',
   'replaces {b}':'بدلًا من {b}', 'Assigned to':'مخصصة لـ', 'Anyone':'أي شخص', 'Status':'الحالة', 'Open':'مفتوحة', 'Closed':'مقفولة', 'Add a batch':'إضافة دفعة', 'Area':'المنطقة',
@@ -445,7 +445,13 @@ async function refresh(manual){
   const t0 = Date.now();
   try {
     const r = await api({action:'bootstrap'});
-    cache = {pickers:r.pickers || [], pickersAr:r.pickersAr || {}, batches:r.batches || [], locations:r.locations || [], skuLetters:r.skuLetters || [], shipments:r.shipments || {}, fetchedAt:t0};
+    const round = r.countsRound || '';
+    if (cache && cache.fetchedAt && (cache.countsRound || '') !== round) {          // supervisor reset the counts
+      const gone = new Set(events.filter(e => e.type === 'count').map(e => e.id));
+      events = events.filter(e => e.type !== 'count' && !(e.type === 'void' && gone.has(e.ref))); saveEvents();
+      toast(t('The supervisor cleared all earlier counts. Start counting fresh.'));
+    }
+    cache = {pickers:r.pickers || [], pickersAr:r.pickersAr || {}, batches:r.batches || [], locations:r.locations || [], skuLetters:r.skuLetters || [], countsRound:round, shipments:r.shipments || {}, fetchedAt:t0};
     store.set('cache', cache); prune(); lastError = '';
     if (manual) toast(t('Data updated'));
     return true;
@@ -642,7 +648,7 @@ function renderCount(app){
       if (!c) return;
       if (c === 'Replace the earlier count') same.forEach(e => addEvent({type:'void', ref:e.id}));
     }
-    addEvent({type:'count', batch:session.id, sku:s, qty:q, loc, area});
+    addEvent({type:'count', batch:session.id, sku:s, qty:q, loc, area, round:cache.countsRound || ''});
     toast(t('Saved {s}: {q}', {s, q}));
     renderCount(app);
   }
