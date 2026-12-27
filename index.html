@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#F5F4EE">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Everything Warehouse</title>
+<meta name="claude:search" content="A mobile warehouse app for pickers with three flows: stock take counts by batch, picking against a shipment pick list sorted by bin location, and timed labeling of picked SKUs. Scan-friendly big buttons and tabs for to-do and done items, with a badge showing online status and records waiting to sync. Works like a handheld scanner app or simple WMS front end.">
+
+<style>
+@font-face{font-family:"Source Serif 4";font-weight:600;font-display:swap;src:url(lib/serif-600.woff2) format("woff2")}
+@font-face{font-family:"Noto Naskh Arabic";font-weight:600;font-display:swap;src:url(lib/naskh-600.woff2) format("woff2")}
+:root{color-scheme:light dark;
+--bg:#F5F4EE;--card:#FFFFFF;--ink:#141413;--muted:#73726C;--line:#E5E3D9;--soft:#EDEBE3;
+--pri:#C15F3C;--pri-ink:#FFFFFF;--clay-soft:#F6E6DE;--ok:#4F7A3A;--ok-soft:#E3ECDA;--warn:#A86B16;--warn-soft:#F6EBD6;--bad:#B3372F;--bad-soft:#F6DFDB;
+--loc:#ECE6DA;--loc-ink:#5A4A33;--shadow:0 1px 2px rgba(20,20,19,.06)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+--bg:#262624;--card:#30302E;--ink:#F5F4EE;--muted:#A6A39A;--line:#3E3E3A;--soft:#3A3A37;
+--pri:#D97757;--pri-ink:#1A1A18;--clay-soft:#4A3329;--ok:#8DB874;--ok-soft:#33402C;--warn:#E0A84E;--warn-soft:#46391F;--bad:#E58A80;--bad-soft:#4A2B28;
+--loc:#3F3A31;--loc-ink:#E8D9BE;--shadow:none}}
+:root[data-theme=dark]{
+--bg:#262624;--card:#30302E;--ink:#F5F4EE;--muted:#A6A39A;--line:#3E3E3A;--soft:#3A3A37;
+--pri:#D97757;--pri-ink:#1A1A18;--clay-soft:#4A3329;--ok:#8DB874;--ok-soft:#33402C;--warn:#E0A84E;--warn-soft:#46391F;--bad:#E58A80;--bad-soft:#4A2B28;
+--loc:#3F3A31;--loc-ink:#E8D9BE;--shadow:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+[hidden]{display:none!important}
+.serif,#title,.big,h3,.mbox h3,.psku,.timer,.qtybig{font-family:"Source Serif 4","Noto Naskh Arabic",Georgia,serif;font-weight:600}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
+header .ttl{flex:1}
+#title{font-size:21px;letter-spacing:-.01em}
+#subtitle{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon{background:none;border:0;color:var(--ink);font-size:32px;line-height:1;padding:0 6px;cursor:pointer}
+.chip{border:1px solid transparent;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;background:var(--soft);color:var(--muted)}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}.chip.wait{background:var(--warn-soft);color:var(--warn)}.chip.off{background:var(--bad-soft);color:var(--bad)}.chip.busy{background:var(--clay-soft);color:var(--pri)}.chip.demo{background:var(--clay-soft);color:var(--pri)}
+main{padding:14px 12px;max-width:720px;margin:0 auto;padding-bottom:80px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:var(--shadow)}
+label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:12px 0 5px}
+label:first-child{margin-top:0}
+input,select{width:100%;font-size:18px;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-family:inherit}
+input:focus,select:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3px var(--clay-soft)}
+.inrow{display:flex;gap:8px;align-items:stretch}
+.inrow input{flex:1}
+.scanb{flex:0 0 52px;border:0;border-radius:12px;background:var(--clay-soft);color:var(--pri);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.scanb svg{width:26px;height:26px}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:600;background:var(--soft);color:var(--ink);cursor:pointer;margin-top:10px;font-family:inherit}
+.btn.primary{background:var(--pri);color:var(--pri-ink)}.btn.danger{background:var(--bad);color:var(--pri-ink)}.btn.okb{background:var(--ok);color:var(--pri-ink)}
+.btn.ghost{background:transparent;color:var(--pri)}
+.btn.sm{display:inline-block;width:auto;padding:9px 13px;font-size:14px;margin:0}
+.btn.big1{padding:16px;font-size:18px;margin-top:14px}
+.btn:disabled{opacity:.5}
+.big{display:flex;align-items:center;gap:16px;width:100%;border:1px solid var(--line);border-radius:18px;padding:20px 18px;margin-bottom:12px;background:var(--card);font-size:22px;color:var(--ink);box-shadow:var(--shadow);cursor:pointer;text-align:start}
+.big i{flex:0 0 48px;height:48px;border-radius:14px;background:var(--clay-soft);color:var(--pri);display:flex;align-items:center;justify-content:center}
+.big i svg{width:26px;height:26px}
+.big small{display:block;font:500 13px/1.3 system-ui,sans-serif;color:var(--muted);margin-top:2px}
+.hello{font-family:"Source Serif 4","Noto Naskh Arabic",Georgia,serif;font-weight:600;font-size:30px;line-height:1.1;margin:6px 2px 16px}
+.hello span{color:var(--pri)}
+.meta,.muted{color:var(--muted);font-size:13px}
+.meta{text-align:center;margin:14px 0 4px}
+.center{text-align:center}
+.note{display:block;width:100%;text-align:start;border:0;background:var(--clay-soft);color:var(--ink);border-radius:12px;padding:11px 12px;margin-bottom:12px;font-size:14px;font-family:inherit}
+.note.warn{background:var(--warn-soft)}.note.ok{background:var(--ok-soft);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.search{background:var(--card)}
+.tabs{display:flex;gap:6px;margin:10px 0;align-items:stretch;background:var(--soft);padding:4px;border-radius:14px}
+.tabs button{flex:1;border:0;border-radius:10px;padding:10px;font-size:15px;font-weight:600;background:transparent;color:var(--muted);cursor:pointer;font-family:inherit}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.tabs .rf{flex:0 0 46px;font-size:19px}
+.list .row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}
+.row .grow{flex:1}
+.row .sku{font-weight:700;font-size:18px;word-break:break-all}
+.row .loc{display:inline-block;font-family:ui-monospace,Menlo,monospace;font-weight:700;background:var(--loc);color:var(--loc-ink);border-radius:6px;padding:2px 7px;font-size:15px;margin-bottom:3px}
+.row input.qty{width:84px;flex:0 0 84px;text-align:center;padding:10px 6px}
+.row.sel{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri)}
+.row.tap{cursor:pointer}
+.qtybig{font-size:24px;min-width:44px;text-align:end}
+.qtybig .muted{font-family:system-ui,sans-serif;font-weight:500}
+.req{color:var(--ink);font-size:16px}
+.badge{display:inline-block;font:700 11px/1.4 system-ui,sans-serif;border-radius:6px;padding:1px 6px;margin-inline-start:6px;vertical-align:middle}
+.badge.short{background:var(--bad-soft);color:var(--bad)}.badge.over{background:var(--warn-soft);color:var(--warn)}.badge.full{background:var(--ok-soft);color:var(--ok)}
+.empty{text-align:center;color:var(--muted);padding:26px 0}
+h3{font-size:18px;margin:18px 2px 8px}
+h3 small{color:var(--muted);font:500 13px system-ui,sans-serif}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chipbtn{border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:8px 10px;font-weight:700;font-size:15px;text-align:start;cursor:pointer;color:var(--ink);font-family:inherit}
+.chipbtn small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.sub{font-size:13px;color:var(--muted);margin-top:12px}
+.panel{background:var(--card);border:2px solid var(--pri);border-radius:18px;padding:14px;margin-bottom:12px}
+.panel .psku{font-size:26px;word-break:break-all}
+.fnsku{font-family:ui-monospace,Menlo,monospace;font-size:20px;font-weight:700;letter-spacing:.04em;margin:6px 0 2px;color:var(--pri)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.row .muted .badge{margin-inline-start:0}
+.timer{font-size:48px;text-align:center;font-variant-numeric:tabular-nums;margin-top:8px;color:var(--pri)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;font-size:15px;max-width:92%;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+#modal{position:fixed;inset:0;background:rgba(20,20,19,.5);display:flex;align-items:center;justify-content:center;z-index:30;padding:16px}
+.mbox{background:var(--card);border-radius:18px;padding:18px;width:100%;max-width:420px}
+.mbox h3{margin:0 0 8px;font-size:21px}
+.mbox p{margin:0 0 10px}
+.mbtns{display:flex;gap:10px;margin-top:12px}
+.mbtns .btn{margin:0}
+#scan{position:fixed;inset:0;background:#141413;z-index:35;display:flex;flex-direction:column;padding:14px;gap:10px;color:#F5F4EE}
+#scan .shd{display:flex;justify-content:space-between;align-items:center}
+#scan .shd b{font-family:"Source Serif 4","Noto Naskh Arabic",Georgia,serif;font-size:20px}
+#reader{width:100%;border-radius:16px;overflow:hidden;background:#000;flex:1;min-height:240px}
+#reader video{width:100%!important;height:100%!important;object-fit:cover}
+#scanMsg{text-align:center;color:#C9C6BC;font-size:14px}
+.loc,.fnsku,#subtitle{unicode-bidi:isolate}
+[dir=rtl] .loc,[dir=rtl] .fnsku{direction:ltr}
+[dir=rtl] .icon{transform:scaleX(-1)}
+.langb{display:block;margin:6px auto 0;border:0;background:none;color:var(--pri);font:600 15px system-ui,sans-serif;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <button id="backBtn" class="icon" aria-label="Back">&#8249;</button>
+  <div class="ttl"><div id="title">Everything Warehouse</div><div id="subtitle"></div></div>
+  <button id="syncChip" class="chip"></button>
+</header>
+<main id="app"></main>
+<div id="toast"></div>
+<div id="modal" hidden></div>
+<div id="scan" hidden></div>
+<script src="lib/html5-qrcode.min.js"></script>
+
+<script>
+'use strict';
+const VERSION = '2.2.1';
+const DEMO_VER = 3;   // bump to reset everyone's demo data
+// Modules shown on the home screen. Phase 1 = stock take only. Set pick/label to true to switch them on.
+const MODULES = {count:true, pick:false, label:false};
+const IC = {
+  scan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>',
+  count:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>',
+  pick:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>',
+  label:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.6"/></svg>'
+};
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('wh_'+k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('wh_'+k, JSON.stringify(v)); }catch(e){ toast(t('Phone storage is full. Sync and clear old data.')); } },
+  del(k){ try{ localStorage.removeItem('wh_'+k); }catch(e){} }
+};
+const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const toInt = v => { if (v === '' || v == null) return null; const n = Number(v); return Number.isInteger(n) && n >= 0 ? n : null; };
+const clock = iso => { const d = new Date(iso); return d.toLocaleTimeString(lang === 'ar' ? 'ar-EG-u-nu-latn' : [], {hour:'2-digit', minute:'2-digit'}); };
+const ago = ts => { const m = Math.round((Date.now() - ts) / 60000); if (m < 1) return t('just now'); if (m < 60) return t('{m} min ago', {m}); const h = Math.round(m / 60); if (h < 24) return t('{h} h ago', {h}); return new Date(ts).toLocaleDateString(); };
+const dur = ms => { const s = Math.max(0, Math.round(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; const p = n => String(n).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(x)}` : `${p(m)}:${p(x)}`; };
+const byLoc = (a, b) => a.loc.localeCompare(b.loc, undefined, {numeric:true}) || a.sku.localeCompare(b.sku, undefined, {numeric:true});
+const T = {count:'Stock take', pick:'Picking', label:'Labeling'};
+/* ---------- language: English / Arabic. Values that go to Excel (reasons, carton sizes) stay in English. ---------- */
+const AR = {
+  'Everything Warehouse':'مستودع Everything', 'Stock take':'الجرد', 'Picking':'سحب الطلبية', 'Labeling':'لصق الاستيكرات', 'Settings':'الإعدادات',
+  'Count SKUs in a batch':'عدّ الأصناف في دفعة جرد', "Pick a shipment's list by location":'اسحب أصناف الشحنة حسب المكان', 'Time each picked SKU you label':'سجّل وقت لصق الاستيكر لكل صنف',
+  'Good morning':'صباح الخير', 'Good afternoon':'مساء الخير', 'Good evening':'مساء الخير',
+  'Demo mode':'وضع تجريبي', 'Demo':'تجريبي', 'Demo mode: sample data, nothing is sent. Add your back-end link in Settings.':'وضع تجريبي: بيانات للتجربة ولا يتم إرسال شيء. أضف رابط النظام من الإعدادات.',
+  'Labeling in progress: <b>{sku}</b> ({ship}). Tap to go back to it.':'جارٍ لصق <b>{sku}</b> ({ship}). اضغط للرجوع إليه.',
+  'Data updated {when} · {n} open shipments saved on this phone':'آخر تحديث {when} · {n} شحنة مفتوحة محفوظة على الموبايل', 'never':'لم يتم بعد',
+  'just now':'منذ لحظات', '{m} min ago':'منذ {m} دقيقة', '{h} h ago':'منذ {h} ساعة',
+  '↻ Update data':'↻ تحديث البيانات', '⚙ Settings':'⚙ الإعدادات',
+  'Who and what?':'مين وإيه؟', 'Select your name':'اختر اسمك', 'Your name':'اسمك', 'Picker name':'اسمك', 'Batch ID':'رقم دفعة الجرد', 'Shipment ID':'رقم الشحنة',
+  'Scan or type batch ID':'امسح أو اكتب رقم الدفعة', 'Scan or type shipment ID':'امسح أو اكتب رقم الشحنة', 'Shipments saved on this phone:':'الشحنات المحفوظة على الموبايل:',
+  'No shipments saved on this phone yet. Connect to Wi-Fi and tap “Update data” on the home screen.':'لا توجد شحنات محفوظة على الموبايل. اتصل بالواي فاي واضغط «تحديث البيانات» في الشاشة الرئيسية.',
+  'Start':'ابدأ', 'Choose your name':'اختر اسمك', 'Enter the batch ID':'اكتب رقم الدفعة', 'Enter the shipment ID':'اكتب رقم الشحنة', 'Looking for the shipment…':'جارٍ البحث عن الشحنة…',
+  'This shipment is not in the open pick lists':'الشحنة غير موجودة في قوائم السحب المفتوحة', 'Not saved on this phone. Connect to Wi-Fi and update data.':'غير محفوظة على الموبايل. اتصل بالواي فاي وحدّث البيانات.',
+  '{d}/{t} lines picked':'تم سحب {d}/{t} سطر', '{l}/{p} pcs labelled':'تم لصق {l}/{p} قطعة',
+  'Batch {id}':'دفعة {id}', 'Scan or type SKU':'امسح أو اكتب كود الصنف', 'Count':'العدد', 'Qty':'الكمية', 'Save count':'حفظ العدد',
+  'Your counts in this batch':'عدّك في هذه الدفعة', '{n} entries · {t} pcs':'{n} تسجيل · {t} قطعة', '✓ sent':'✓ تم الإرسال', 'waiting to send':'في انتظار الإرسال', 'demo':'تجريبي',
+  'Undo':'تراجع', 'No counts yet':'لا يوجد عدّ بعد', 'Enter the SKU':'اكتب كود الصنف', 'Enter the count (whole number)':'اكتب العدد (رقم صحيح)',
+  'Saved. {s} is now {n} in your counts for this batch':'تم الحفظ. {s} أصبح {n} في عدّك لهذه الدفعة', 'Saved {s}: {q}':'تم حفظ {s}: {q}',
+  'Undo this count?':'تتراجع عن هذا العدّ؟', '{sku}: {q} pcs will be removed from the batch.':'{sku}: سيتم حذف {q} قطعة من الدفعة.', 'Undo count':'تراجع عن العدّ',
+  'Shipment {id} is no longer open.':'الشحنة {id} لم تعد مفتوحة.', 'Back to home':'الرجوع للرئيسية', 'No bin':'بدون مكان', 'also {b}':'أيضًا {b}', 'line {n}':'سطر {n}',
+  'RE-PICK':'إعادة سحب', '{n} already picked · ':'تم سحب {n} من قبل · ', 'Pick':'اسحب', 'Ctn':'كرتونة', 'Pcs':'قطعة', 'Save':'حفظ',
+  'SHORT {n}':'ناقص {n}', 'NO STOCK {n}':'بدون مخزون {n}', 'FULL':'كامل',
+  'Search SKU, FNSKU or bin':'ابحث بكود الصنف أو FNSKU أو المكان', 'To pick {n}':'للسحب {n}', 'Picked {n}':'تم السحب {n}', 'All lines picked ✔':'تم سحب كل السطور ✔', 'Go to labeling':'روح للصق الاستيكرات',
+  '{n} lines have no stock to prepare yet. They appear here when the prep sheet is updated and sent again.':'{n} سطر بدون مخزون حاليًا. ستظهر هنا عند تحديث شيت التجهيز وإرساله مرة أخرى.',
+  '1 line has no stock to prepare yet. It appears here when the prep sheet is updated and sent again.':'سطر واحد بدون مخزون حاليًا. سيظهر هنا عند تحديث شيت التجهيز وإرساله مرة أخرى.',
+  'No match in this tab':'لا توجد نتيجة هنا', 'Nothing here':'لا يوجد شيء هنا', 'Not in this pick list':'غير موجود في قائمة السحب',
+  'Undo the last pick?':'تتراجع عن آخر سحب؟', '{sku} line {line}: {q} pcs picked by {p} go back to “To pick”.':'{sku} سطر {line}: {q} قطعة سحبها {p} ترجع إلى «للسحب».',
+  'Enter the picked qty':'اكتب الكمية المسحوبة', 'Short pick':'سحب ناقص', '<b>{sku}</b>: picked <b>{n}</b> of {need}. Why?':'<b>{sku}</b>: تم سحب <b>{n}</b> من {need}. ما السبب؟',
+  'Save short':'حفظ كناقص', 'Choose a reason':'اختر السبب', 'More than needed':'أكثر من المطلوب', '<b>{sku}</b>: picked <b>{n}</b> pcs but only {need} needed. Save anyway?':'<b>{sku}</b>: تم سحب <b>{n}</b> قطعة والمطلوب {need} فقط. حفظ على أي حال؟',
+  '{sku} saved':'تم حفظ {sku}', '{c} ctn × {u} = {p} pcs':'{c} كرتونة × {u} = {p} قطعة', '{p} pcs':'{p} قطعة',
+  'Labeling now':'جارٍ اللصق', 'Selected':'تم الاختيار', 'Qty to label ({n} left)':'الكمية المطلوب لصقها (متبقي {n})', 'Box no.':'رقم الصندوق', 'e.g. 65 or 65-67':'مثال 65 أو 65-67', 'Carton size':'مقاس الكرتونة',
+  '▶ Start':'▶ ابدأ', '■ End':'■ انتهيت', 'Cancel this job':'إلغاء هذه المهمة', 'Choose another line':'اختر سطر آخر',
+  'You have <b>{sku}</b> running on shipment {ship}. End it there first.':'عندك <b>{sku}</b> شغال في الشحنة {ship}. أنهِه هناك أولًا.',
+  'Search SKU, FNSKU or box':'ابحث بكود الصنف أو FNSKU أو الصندوق', 'To label {n}':'للصق {n}', 'Labelled {n}':'تم اللصق {n}',
+  'Picked {p}':'مسحوب {p}', ' · labelled {n}':' · ملصوق {n}', 'No match':'لا توجد نتيجة', 'Nothing waiting. Picked lines appear here (tap ↻ to update).':'لا يوجد شيء منتظر. السطور المسحوبة تظهر هنا (اضغط ↻ للتحديث).',
+  'Box {b} · ':'صندوق {b} · ', '{p} · {t} · took {d}':'{p} · {t} · استغرق {d}', 'Nothing labelled yet':'لم يتم لصق شيء بعد',
+  'End the running job first':'أنهِ المهمة الشغالة أولًا', 'Press End on the current line first':'اضغط «انتهيت» على السطر الحالي أولًا',
+  'Not waiting for labels in this shipment':'غير منتظر للصق في هذه الشحنة', '{n} lines match. Tap the right one':'{n} سطور مطابقة. اختر الصحيح',
+  'Undo this labelling?':'تتراجع عن هذا اللصق؟', '{sku}: {q} pcs go back to “To label”.':'{sku}: {q} قطعة ترجع إلى «للصق».',
+  'Enter the qty to label':'اكتب الكمية المطلوب لصقها', 'Only {n} left to label':'متبقي {n} فقط للصق', 'Enter the qty labelled':'اكتب الكمية الملصوقة',
+  'Box no.: use numbers like 65, 65-67 or 65,67':'رقم الصندوق: استخدم أرقام مثل 65 أو 65-67 أو 65,67', 'No box number?':'بدون رقم صندوق؟', 'Save without a box number?':'الحفظ بدون رقم صندوق؟',
+  '{sku}: {n} pcs labelled in {d}':'{sku}: تم لصق {n} قطعة في {d}', 'Cancel this job?':'تلغي هذه المهمة؟', 'The timing for {sku} will not be saved.':'لن يتم حفظ وقت {sku}.', 'Cancel job':'إلغاء المهمة',
+  'Version {v}':'إصدار {v}', 'Supervisor view (demo)':'شاشة المشرف (تجريبي)', 'Stands in for the Google Sheet':'بديل عن Google Sheet', 'Batches':'الدفعات', 'Locations':'الأماكن', 'Results':'النتائج',
+  'Each batch: one area, one person. Changes reach the phones the next time they refresh.':'كل دفعة: منطقة واحدة وشخص واحد. التغييرات تصل للموبايلات عند التحديث.',
+  'replaces {b}':'بدلًا من {b}', 'Assigned to':'مخصصة لـ', 'Anyone':'أي شخص', 'Status':'الحالة', 'Open':'مفتوحة', 'Closed':'مقفولة', 'Add a batch':'إضافة دفعة', 'Area':'المنطقة',
+  'Replaces batch (recount only)':'بدلًا من دفعة (لإعادة العد فقط)', 'Add batch':'إضافة الدفعة', 'Add a location during the count. Counters see it after tapping ↻.':'أضف مكانًا أثناء الجرد. يظهر للعدّادين بعد الضغط على ↻.',
+  'Add location':'إضافة المكان', 'final count per SKU':'العدد النهائي لكل صنف', '{n} with checks':'{n} عليها ملاحظات', 'No counts yet. Count something on the Stock take screen first.':'لا يوجد عدّ بعد. اعمل عدّ من شاشة الجرد أولًا.',
+  'Checks':'الملاحظات', 'No checks. Everything follows the rules.':'لا توجد ملاحظات. كل شيء حسب القواعد.', 'per batch, location and SKU':'لكل دفعة ومكان وصنف', '{n} entries':'{n} تسجيل',
+  'Saved':'تم الحفظ', 'Batch ID {id} already exists':'رقم الدفعة {id} موجود بالفعل', 'Enter the location':'اكتب المكان', '{l} is already in the list':'{l} موجود بالفعل في القائمة',
+  'Unknown batch':'دفعة غير معروفة', 'Batch is assigned to {p}':'الدفعة مخصصة لـ {p}', 'Replaced by recount {b}':'تم استبدالها بإعادة العد {b}', 'No location':'بدون مكان', 'Unknown location':'مكان غير معروف',
+  'Location not in area {a}':'المكان ليس في المنطقة {a}', 'Same SKU and location also counted in {b}':'نفس الصنف والمكان معدود أيضًا في {b}', 'Choose your name to see your batches.':'اختر اسمك لتظهر دفعاتك.', 'Your batches:':'دفعاتك:', 'Area {a}':'منطقة {a}',
+  'No open batch is assigned to you. Ask your supervisor, then tap ↻ Update data.':'لا توجد دفعة مفتوحة مخصصة لك. اسأل المشرف ثم اضغط ↻ تحديث البيانات.',
+  'Batch {id} is assigned to {p}. One batch, one person.':'الدفعة {id} مخصصة لـ {p}. كل دفعة لشخص واحد.',
+  'This batch is closed or no longer assigned to you. Counts are not accepted.':'هذه الدفعة مقفولة أو لم تعد مخصصة لك. لا يتم قبول العد.',
+  'No locations for area {a} yet. Ask your supervisor to add them, then tap ↻.':'لا توجد أماكن للمنطقة {a} بعد. اطلب من المشرف إضافتها ثم اضغط ↻.',
+  'Location':'المكان', 'Choose the location':'اختر المكان', 'Choose the location first':'اختر المكان أولًا', '{l} is not in area {a}':'{l} ليس في المنطقة {a}', '{l} is not in the location list':'{l} غير موجود في قائمة الأماكن',
+  'Already counted here':'تم العد هنا من قبل', '<b>{s}</b> in {l} already has <b>{n}</b>. What should happen to {q}?':'<b>{s}</b> في {l} مسجل له <b>{n}</b>. ماذا نفعل بـ {q}؟',
+  'Add to the earlier count':'أضفها على العدد السابق', 'Replace the earlier count':'استبدل العدد السابق', 'Choose one':'اختر واحدًا', 'Open batches:':'دفعات الجرد المفتوحة:', 'This batch is not in the batch list. Check the Batch ID with your supervisor.':'هذه الدفعة غير موجودة في قائمة الدفعات. راجع رقم الدفعة مع المشرف.', 'Language':'اللغة', 'Back-end link (Apps Script web app URL)':'رابط النظام (Apps Script)', 'Access token':'كلمة الدخول للنظام', 'Phone name':'اسم الموبايل',
+  'How this phone scans':'طريقة المسح في هذا الموبايل', 'Phone camera (scan button)':'كاميرا الموبايل (زر المسح)', 'Built-in scanner (keyboard mode)':'سكانر مدمج (وضع الكيبورد)',
+  'Save and test':'حفظ واختبار', 'Leave the link empty to use demo mode.':'اترك الرابط فارغًا لاستخدام الوضع التجريبي.', 'Waiting to send:':'في انتظار الإرسال:', 'Last error: {e}':'آخر خطأ: {e}',
+  'Send now':'إرسال الآن', 'Clear data on this phone':'مسح البيانات من الموبايل', 'Removes saved lists and records already sent. Records not sent yet are kept.':'يمسح القوائم المحفوظة والسجلات المرسلة. السجلات غير المرسلة تبقى.',
+  'Demo mode on':'تم تشغيل الوضع التجريبي', 'Connected ✔':'تم الاتصال ✔', 'Connection failed: {e}':'فشل الاتصال: {e}', 'Some records are still waiting: {e}':'بعض السجلات ما زالت في الانتظار: {e}', 'All sent ✔':'تم إرسال الكل ✔',
+  'Clear data on this phone?':'مسح البيانات من الموبايل؟', 'Saved pick lists and sent records will be removed. Unsent records stay.':'سيتم حذف قوائم السحب المحفوظة والسجلات المرسلة. السجلات غير المرسلة تبقى.', 'Clear':'مسح', 'Cleared':'تم المسح',
+  'Offline. {n} record(s) saved on this phone will send when back online.':'غير متصل. {n} سجل محفوظ على الموبايل وسيتم إرساله عند الاتصال.', 'Could not send: {e}':'تعذر الإرسال: {e}',
+  'Online':'متصل', 'Offline':'غير متصل', 'Sending…':'جارٍ الإرسال…', ' · {n} to send':' · {n} للإرسال', ' · all sent':' · تم إرسال الكل',
+  'Demo mode: using sample data':'وضع تجريبي: بيانات للتجربة', 'Offline. Using data saved on this phone.':'غير متصل. يتم استخدام البيانات المحفوظة على الموبايل.', 'Data updated':'تم تحديث البيانات', 'Could not update: {e}':'تعذر التحديث: {e}',
+  'Phone storage is full. Sync and clear old data.':'مساحة الموبايل ممتلئة. أرسل السجلات وامسح البيانات القديمة.',
+  'Scan barcode':'امسح الباركود', 'Close':'إغلاق', 'Hold the barcode inside the box':'ضع الباركود داخل المربع', 'Scanner not loaded. Open the app once with internet, then try again.':'الماسح غير جاهز. افتح التطبيق مرة مع الإنترنت ثم حاول مرة أخرى.',
+  'Camera not available ({e}). Allow camera access for this app in Chrome, or type the code.':'الكاميرا غير متاحة ({e}). اسمح للتطبيق باستخدام الكاميرا من Chrome، أو اكتب الكود.',
+  'OK':'تم', 'Cancel':'إلغاء', 'Yes':'نعم', 'Check the quantity':'راجع الكمية', 'You entered <b>{q}</b>. That looks like a barcode was scanned into the quantity box. Save it anyway?':'أدخلت <b>{q}</b>. يبدو أن باركود اتمسح في خانة الكمية. حفظ على أي حال؟', 'Save anyway':'حفظ على أي حال',
+  'Not found':'غير موجود', 'Missing Sealed CTN':'كرتونة مقفولة ناقصة', 'No stock':'لا يوجد مخزون', 'Damaged':'تالف', 'Other':'أخرى',
+  'Original carton':'الكرتونة الأصلية', 'Carton 70*70*70 cm':'كرتونة 70*70*70 سم', 'Carton 60*40*40 cm':'كرتونة 60*40*40 سم', 'Carton 50*50*50 cm':'كرتونة 50*50*50 سم'
+};
+let lang = 'en';
+function t(str, v){ let r = (lang === 'ar' && AR[str]) || str; if (v) r = r.replace(/\{(\w+)\}/g, (m, k) => v[k] !== undefined ? iso(v[k]) : m); return r; }
+const iso = x => lang === 'ar' ? '\u2068' + x + '\u2069' : String(x);   // keep codes like 2612-A02 in the right order inside Arabic text
+function applyLang(){ document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; document.title = t('Everything Warehouse'); }
+const BIG_QTY = 5000; // above this we ask "is that a barcode?"
+
+const scanField = (input, id) => `<div class="inrow">${input}<button class="scanb" data-scan="${id}" aria-label="Scan with camera">${IC.scan}</button></div>`;
+const wedge = () => cfg.mode === 'wedge';
+const autoFocus = el => { if (el && wedge()) el.focus(); };
+
+let scanner = null, scanDone = false;
+function beep(){ try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 1500; g.gain.value = .08; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + .09); setTimeout(() => a.close(), 300); } catch (e) {} }
+async function openScanner(onCode){
+  const m = $('#scan'); m.hidden = false; scanDone = false;
+  m.innerHTML = `<div class="shd"><b>${t('Scan barcode')}</b><button class="btn sm" id="scanClose">${t('Close')}</button></div><div id="reader"></div><div id="scanMsg">${t('Hold the barcode inside the box')}</div>`;
+  $('#scanClose').onclick = closeScanner;
+  if (!window.Html5Qrcode) { $('#scanMsg').textContent = t('Scanner not loaded. Open the app once with internet, then try again.'); return; }
+  try {
+    const F = Html5QrcodeSupportedFormats;
+    scanner = new Html5Qrcode('reader', {verbose:false, experimentalFeatures:{useBarCodeDetectorIfSupported:true},
+      formatsToSupport:[F.CODE_128, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_39, F.QR_CODE, F.DATA_MATRIX]});
+    await scanner.start({facingMode:'environment'},
+      {fps:12, qrbox:(w, h) => ({width:Math.max(120, Math.floor(w * .85)), height:Math.max(80, Math.floor(Math.min(w, h) * .4))})},
+      txt => {
+        if (scanDone) return; scanDone = true;
+        try { navigator.vibrate && navigator.vibrate(80); } catch (e) {}
+        beep(); closeScanner().then(() => onCode(String(txt).trim()));
+      }, () => {});
+  } catch (e) {
+    scanner = null;
+    $('#scanMsg').textContent = t('Camera not available ({e}). Allow camera access for this app in Chrome, or type the code.', {e:(e && e.message) || e});
+  }
+}
+async function closeScanner(){
+  const s = scanner; scanner = null;
+  if (s) { try { await s.stop(); } catch (e) {} try { s.clear(); } catch (e) {} }
+  $('#scan').hidden = true; $('#scan').innerHTML = '';
+}
+/* a scan behaves exactly like typing the code and pressing Enter */
+function applyScan(id, code){
+  let i = $('#' + id); if (!i) return;
+  i.value = code; i.dispatchEvent(new Event('input', {bubbles:true}));
+  i = $('#' + id); if (!i) return; i.value = code;
+  i.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true}));
+}
+
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+
+function modal({title, text = '', input, choices, okText = t('OK'), cancelText = t('Cancel'), danger = false}){
+  return new Promise(res => {
+    const m = $('#modal'); m.hidden = false;
+    m.innerHTML = `<div class="mbox"><h3>${esc(title)}</h3>${text ? `<p>${text}</p>` : ''}
+      ${input !== undefined ? `<input id="mIn" type="number" inputmode="numeric" min="0" value="${esc(input)}">` : ''}
+      ${choices ? `<select id="mSel"><option value="">${t(title === t('Short pick') ? 'Choose a reason' : 'Choose one')}</option>${choices.map(c => `<option value="${esc(c)}">${esc(t(c))}</option>`).join('')}</select>` : ''}
+      <div class="mbtns"><button class="btn" id="mNo">${esc(cancelText)}</button><button class="btn ${danger ? 'danger' : 'primary'}" id="mOk">${esc(okText)}</button></div></div>`;
+    const done = v => { m.hidden = true; m.innerHTML = ''; res(v); };
+    $('#mNo').onclick = () => done(input !== undefined || choices ? null : false);
+    $('#mOk').onclick = () => {
+      if (choices) { const v = $('#mSel').value; if (!v) { toast(t('Choose one')); return; } return done(v); }
+      done(input !== undefined ? $('#mIn').value : true);
+    };
+    const mi = $('#mIn'); if (mi) { mi.focus(); mi.select(); mi.onkeydown = e => { if (e.key === 'Enter') $('#mOk').click(); }; }
+  });
+}
+const confirmM = (title, text, okText = t('Yes'), danger = false) => modal({title, text, okText, danger});
+async function bigQtyOk(q){ return q <= BIG_QTY || await confirmM(t('Check the quantity'), t('You entered <b>{q}</b>. That looks like a barcode was scanned into the quantity box. Save it anyway?', {q}), t('Save anyway'), true); }
+
+/* ---------- state ---------- */
+let cfg = Object.assign({url:'', token:'', device:'', mode:'camera'}, store.get('cfg', {}));
+if (!cfg.device) { cfg.device = 'PHONE-' + Math.random().toString(36).slice(2, 6).toUpperCase(); store.set('cfg', cfg); }
+const demo = () => !cfg.url;
+lang = store.get('lang', (navigator.language || '').toLowerCase().startsWith('ar') ? 'ar' : 'en'); applyLang();
+const EMPTY = () => ({pickers:[], shipments:{}, fetchedAt:0});
+let cache = store.get('cache', null) || (demo() ? demoData() : EMPTY());
+if (demo() && cache.demoVer !== DEMO_VER) { cache = demoData(); store.set('cache', cache); }
+let events = store.get('events', []);
+let session = store.get('session', null);
+let view = session && T[session.mode] && MODULES[session.mode] ? session.mode : 'home';
+let ui = {tab:'todo', q:''};
+let syncing = false, lastError = '', timerInt = null;
+
+function demoData(){
+  const L = (line, sku, cs, fn, name, mode, upc, qty, target, bin, extra) => Object.assign({line, sku, cs, fn, name, mode, upc, qty, target, bin, bins:'',
+    basePicked:0, baseLabelled:0, baseDone:false, picks:[]}, extra || {});
+  return {pickers:['Ahmed', 'Mahmoud', 'Sara', 'Youssef'], pickersAr:{Ahmed:'أحمد', Mahmoud:'محمود', Sara:'سارة', Youssef:'يوسف'},
+    batches:[{id:'2612-A01', area:'A01', assigned:'Ahmed'}, {id:'2612-A02', area:'A02', assigned:'Sara'}, {id:'2612-B01', area:'B01', assigned:'Mahmoud'}, {id:'2612-A01-R', area:'A01', assigned:'Sara', replaces:'2612-A01'}],
+    locations:['A01', 'A02', 'B01'].flatMap(a => [1, 2, 3].flatMap(r => [1, 2, 3].map(sh => ({loc:`${a}-0${r}-00${sh}`, area:a})))),
+    demoVer:DEMO_VER, fetchedAt:Date.now(), shipments:{
+    'FBA15DEMO01':{channel:'Amazon', labels:[], lines:[
+      L('1', 'B113', 'B113', 'X002IZX6MR', 'Bag with wheels, black', 'CARTON', 50, 100, 100, 'B01-02-001'),
+      L('2', 'M121', 'M121', 'X002B74VGR', 'Selfie stick R1S black', 'CARTON', 100, 200, 200, 'B02-05-003'),
+      L('3', 'B010', 'B010-R', 'X002DANTHT', 'Sling bag black', 'PIECE', 0, 50, 50, 'D01-04-002'),
+      L('4', 'B010', 'B010-RR', 'X002IZOD6F', 'Sling bag black', 'PIECE', 0, 50, 50, 'D01-04-002', {basePicked:46, baseLabelled:46, gen:1}),
+      L('5', 'M308', 'M308-R', 'X002GTRDK1', '20 in 1 electronic cleaner kit', 'PIECE', 0, 120, 120, 'B01-07-001'),
+      L('6', 'S039', 'S039', 'X002QQ1T2A', 'LED desk lamp, white', 'PIECE', 0, 100, 60, 'C01-05-002'),
+      L('7', 'T747', 'T747', 'X002ABCD12', 'Kids drawing board', 'PIECE', 0, 30, 0, 'A03-01-004')]},
+    'NOON-552':{channel:'Noon', labels:[], lines:[
+      L('1', 'G4102', 'G4102-N', 'G4102-N', 'Storage box 3 pcs', 'PIECE', 0, 10, 10, 'C02-01-005'),
+      L('2', 'E2230', 'E2230-N', 'E2230-N', 'USB-C charger 20W', 'PIECE', 0, 15, 15, 'B01-02-001')]}
+  }};
+}
+
+const saveEvents = () => store.set('events', events);
+const pendingCount = () => events.filter(e => !e.syncedAt && !e.demo).length;
+const voidSet = () => new Set(events.filter(e => e.type === 'void').map(e => e.ref));
+
+function addEvent(ev){
+  ev.id = uid(); ev.at = new Date().toISOString(); ev.device = cfg.device; ev.picker = session.picker;
+  if (demo()) ev.demo = true;
+  events.push(ev); saveEvents(); updateChip(); setTimeout(sync, 300);
+  return ev;
+}
+
+/* Merge the last downloaded server snapshot with this phone's newer records.
+   One row per prep line (Line_No). Picking happens in rounds: each round remembers the target it was picked
+   against, so when Prepare_Now goes up (new stock) the line comes back as a re-pick for the rest. */
+const SHORT_REASONS = ['Not found', 'Missing Sealed CTN', 'No stock', 'Damaged', 'Other'];
+const CARTON_SIZES = ['Original carton', 'Carton 70*70*70 cm', 'Carton 60*40*40 cm', 'Carton 50*50*50 cm'];
+function shipmentState(id){
+  const s = cache.shipments[id]; if (!s) return null;
+  const voided = voidSet();
+  const local = events.filter(e => e.shipment === id && !voided.has(e.id) && (!e.syncedAt || e.syncedAt >= cache.fetchedAt));
+  const labels = (s.labels || []).filter(x => !voided.has(x.id)).concat(local.filter(e => e.type === 'label').map(e =>
+    ({id:e.id, line:e.line, sku:e.sku, picker:e.picker, qty:e.qty, start:e.start, end:e.end, box:e.box || '', carton:e.carton || ''})));
+  const lines = s.lines.map(l => {
+    const o = Object.assign({}, l);
+    o.rounds = (l.picks || []).filter(p => !voided.has(p.id)).map(p => Object.assign({}, p))
+      .concat(local.filter(e => e.type === 'pick' && e.line === l.line && e.sku === l.sku)
+        .map(e => ({id:e.id, qty:e.qty, target:e.target, gen:e.gen || 0, reason:e.reason || '', picker:e.picker, at:Date.parse(e.at)})))
+      .sort((a, b) => a.at - b.at);
+    const last = o.rounds[o.rounds.length - 1];
+    o.picked = l.basePicked + o.rounds.reduce((a, r) => a + r.qty, 0);
+    o.doneTarget = o.rounds.reduce((a, r) => Math.max(a, r.target), 0);
+    let done = o.rounds.length ? o.doneTarget >= o.target && (last.gen || 0) >= (l.gen || 0) : l.baseDone;
+    let need = done ? 0 : Math.max(0, o.target - o.picked);
+    if (!done && need === 0 && (o.picked > 0 || o.rounds.length)) done = true;   // nothing more to pick
+    o.done = done; o.need = need;
+    o.waiting = !done && need === 0;                                            // no stock to prepare yet
+    o.repick = !done && need > 0 && o.picked > 0;
+    o.pickedBy = last ? last.picker : ''; o.pickedAt = last ? last.at : 0; o.reason = last ? last.reason : '';
+    o.lastRound = last || null;
+    o.labelled = l.baseLabelled + labels.filter(x => x.line === l.line && x.sku === l.sku).reduce((a, x) => a + x.qty, 0);
+    o.toLabel = Math.max(0, o.picked - o.labelled);
+    return o;
+  });
+  return {lines, labels, channel:s.channel || ''};
+}
+const lineMatch = (l, q) => !q || [l.sku, l.cs, l.fn, l.bin, l.bins, l.name, 'L' + l.line].some(v => String(v || '').toUpperCase().includes(q));
+const exactMatch = (l, q) => [l.sku, l.cs, l.fn].some(v => String(v || '').toUpperCase() === q);
+const qtyText = (l, pcs) => l.mode === 'CARTON' && l.upc > 0 && pcs % l.upc === 0 ? t('{c} ctn × {u} = {p} pcs', {c:pcs / l.upc, u:l.upc, p:pcs}) : t('{p} pcs', {p:pcs});
+
+/* ---------- server ---------- */
+async function api(body){
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 25000);
+  try {
+    const r = await fetch(cfg.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify(Object.assign({token:cfg.token}, body)), signal:ctrl.signal});
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Server error');
+    return j;
+  } catch (e) { throw new Error(e.name === 'AbortError' ? 'Timed out' : e.message); }
+  finally { clearTimeout(t); }
+}
+
+async function sync(){
+  if (demo() || syncing || !navigator.onLine) return;
+  const pend = events.filter(e => !e.syncedAt && !e.demo); if (!pend.length) return;
+  syncing = true; updateChip();
+  try {
+    for (let i = 0; i < pend.length; i += 200) {
+      const batch = pend.slice(i, i + 200).map(e => { const c = Object.assign({}, e); delete c.syncedAt; return c; });
+      const r = await api({action:'sync', events:batch});
+      const ok = new Set(r.accepted || []); const t = Date.now();
+      events.forEach(e => { if (ok.has(e.id)) e.syncedAt = t; });
+      saveEvents();
+    }
+    lastError = '';
+  } catch (err) { lastError = err.message; }
+  finally { syncing = false; updateChip(); }
+}
+
+function prune(){
+  const day = 864e5, now = Date.now();
+  events = events.filter(e => {
+    if (!e.syncedAt) return true;
+    if (e.type === 'count' || e.type === 'void') return now - e.syncedAt < day; // kept a day for the "your counts" list
+    return e.syncedAt >= cache.fetchedAt; // older picks/labels are already in the server snapshot
+  });
+  saveEvents();
+}
+
+async function refresh(manual){
+  if (demo()) { if (manual) toast(t('Demo mode: using sample data')); return true; }
+  if (!navigator.onLine) { if (manual) toast(t('Offline. Using data saved on this phone.')); return false; }
+  await sync();
+  const t0 = Date.now();
+  try {
+    const r = await api({action:'bootstrap'});
+    cache = {pickers:r.pickers || [], pickersAr:r.pickersAr || {}, batches:r.batches || [], locations:r.locations || [], shipments:r.shipments || {}, fetchedAt:t0};
+    store.set('cache', cache); prune(); lastError = '';
+    if (manual) toast(t('Data updated'));
+    return true;
+  } catch (err) { lastError = err.message; if (manual) toast(t('Could not update: {e}', {e:err.message})); return false; }
+  finally { updateChip(); }
+}
+
+/* re-render only when the person isn't in the middle of typing */
+function safeRender(){ const a = document.activeElement; if (a && a.tagName === 'INPUT' && a.value) return; if ($('#modal').hidden) render(); }
+
+/* ---------- chrome ---------- */
+function updateChip(){
+  const c = $('#syncChip'); const p = pendingCount();
+  if (demo()) { c.className = 'chip demo'; c.textContent = t('Demo'); return; }
+  const on = navigator.onLine;
+  c.className = 'chip ' + (syncing ? 'busy' : !on ? 'off' : p ? 'wait' : 'ok');
+  c.textContent = t(syncing ? 'Sending…' : on ? 'Online' : 'Offline') + (p ? t(' · {n} to send', {n:p}) : t(' · all sent'));
+}
+function setTitle(a, s){ $('#title').textContent = a; $('#subtitle').textContent = s || ''; }
+
+function go(v){ view = v; ui = {tab:'todo', q:''}; clearInterval(timerInt); render(); window.scrollTo(0, 0); }
+function startSession(mode, picker, id){
+  session = {mode, picker, id}; store.set('session', session); store.set('lastPicker', picker); go(mode);
+  if (!demo() && navigator.onLine) refresh(false).then(() => { if (view === mode) safeRender(); });
+}
+function endSession(){ session = null; store.del('session'); go('home'); }
+
+function render(){
+  const app = $('#app');
+  $('#backBtn').style.visibility = view === 'home' ? 'hidden' : 'visible';
+  if (view === 'home') return renderHome(app);
+  if (view === 'settings') return renderSettings(app);
+  if (view === 'sup') return renderSupervisor(app);
+  if (view.startsWith('setup-')) return renderSetup(app, view.slice(6));
+  if (!session) return go('home');
+  if (view === 'count') return renderCount(app);
+  if (view === 'pick') return renderPick(app);
+  if (view === 'label') return renderLabel(app);
+}
+
+/* ---------- home ---------- */
+const pn = name => (lang === 'ar' && cache.pickersAr && cache.pickersAr[name]) || name;
+function setLang(l){ lang = l; store.set('lang', l); applyLang(); updateChip(); render(); }
+function greet(){ const h = new Date().getHours(); return t(h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'); }
+function renderHome(app){
+  setTitle(t('Everything Warehouse'), demo() ? t('Demo mode') : cfg.device);
+  const n = Object.keys(cache.shipments || {}).length;
+  const al = store.get('activeLabel', null);
+  app.innerHTML = `
+    ${demo() ? `<div class="note">${t('Demo mode: sample data, nothing is sent. Add your back-end link in Settings.')}</div>` : ''}
+    ${MODULES.label && al && al.start ? `<button class="note warn" id="resumeLbl">${t('Labeling in progress: <b>{sku}</b> ({ship}). Tap to go back to it.', {sku:esc(al.sku), ship:esc(al.shipment)})}</button>` : ''}
+    <div class="hello">${greet()}${store.get('lastPicker', '') ? `، <span>${esc(pn(store.get('lastPicker', '')))}</span>`.replace('،', lang === 'ar' ? '،' : ',') : ''}</div>
+    <button class="big" data-go="setup-count"><i>${IC.count}</i><div>${t('Stock take')}<small>${t('Count SKUs in a batch')}</small></div></button>
+    ${MODULES.pick ? '' : '<!--'}<button class="big" data-go="setup-pick"><i>${IC.pick}</i><div>${t('Picking')}<small>${t("Pick a shipment's list by location")}</small></div></button>${MODULES.pick ? '' : '-->'}
+    ${MODULES.label ? '' : '<!--'}<button class="big" data-go="setup-label"><i>${IC.label}</i><div>${t('Labeling')}<small>${t('Time each picked SKU you label')}</small></div></button>${MODULES.label ? '' : '-->'}
+    ${MODULES.pick || MODULES.label ? '' : '<!--'}<div class="meta">${t('Data updated {when} · {n} open shipments saved on this phone', {when:cache.fetchedAt ? ago(cache.fetchedAt) : t('never'), n})}</div>${MODULES.pick || MODULES.label ? '' : '-->'}
+    <button class="btn" id="refreshBtn">${t('↻ Update data')}</button>
+    ${demo() ? `<button class="btn" data-go="sup">${t('Supervisor view (demo)')}</button>` : ''}
+    <button class="btn ghost" data-go="settings">${t('⚙ Settings')}</button>
+    <button class="langb" id="langBtn">${lang === 'ar' ? 'English' : 'العربية'}</button>`;
+  app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+  $('#refreshBtn').onclick = async () => { $('#refreshBtn').disabled = true; await refresh(true); render(); };
+  const r = $('#resumeLbl'); if (r) r.onclick = () => startSession('label', al.picker, al.shipment);
+  $('#langBtn').onclick = () => setLang(lang === 'ar' ? 'en' : 'ar');
+}
+
+/* ---------- setup: who + which batch/shipment ---------- */
+function findShip(id){ const u = id.toUpperCase(); return Object.keys(cache.shipments || {}).find(k => k.toUpperCase() === u); }
+
+function renderSetup(app, mode){
+  setTitle(t(T[mode]), t('Who and what?'));
+  const isCount = mode === 'count';
+  const last = store.get('lastPicker', '');
+  const pk = cache.pickers || [];
+  const pickerField = pk.length
+    ? `<select id="sPicker"><option value="">${t('Select your name')}</option>${pk.map(p => `<option value="${esc(p)}" ${p === last ? 'selected' : ''}>${esc(pn(p))}</option>`).join('')}</select>`
+    : `<input id="sPicker" value="${esc(last)}" placeholder="${t('Your name')}" autocomplete="off">`;
+  const ships = Object.keys(cache.shipments || {}).sort();
+  const batches = cache.batches || [];
+  const chip = id => {
+    const st = shipmentState(id);
+    let prog;
+    if (mode === 'pick') { const w = st.lines.filter(l => !l.waiting); prog = t('{d}/{t} lines picked', {d:w.filter(l => l.done).length, t:w.length}); }
+    else { const p = st.lines.reduce((a, l) => a + l.picked, 0), lb = st.lines.reduce((a, l) => a + Math.min(l.labelled, l.picked), 0); prog = t('{l}/{p} pcs labelled', {l:lb, p}); }
+    return `<button class="chipbtn" data-id="${esc(id)}"><bdi>${esc(id)}</bdi><small>${prog}</small></button>`;
+  };
+  app.innerHTML = `<div class="card">
+    <label>${t('Picker name')}</label>${pickerField}
+    <label>${t(isCount ? 'Batch ID' : 'Shipment ID')}</label>
+    ${scanField(`<input id="sId" autocomplete="off" autocapitalize="characters" placeholder="${t(isCount ? 'Scan or type batch ID' : 'Scan or type shipment ID')}">`, 'sId')}
+    ${isCount && batches.length ? `<div id="myBatches"></div>` : ''}
+    ${!isCount && ships.length ? `<div class="sub">${t('Shipments saved on this phone:')}</div><div class="chips">${ships.map(chip).join('')}</div>` : ''}
+    ${!isCount && !ships.length ? `<div class="note warn" style="margin:12px 0 0">${t('No shipments saved on this phone yet. Connect to Wi-Fi and tap “Update data” on the home screen.')}</div>` : ''}
+    <button class="btn primary big1" id="sGo">${t('Start')}</button></div>`;
+  const sId = $('#sId');
+  const myBatches = name => batches.filter(b => !b.assigned || b.assigned.toUpperCase() === String(name).toUpperCase());
+  const drawBatches = () => {
+    const box = $('#myBatches'); if (!box) return;
+    const name = $('#sPicker').value.trim();
+    const list = name ? myBatches(name) : [];
+    box.innerHTML = !name ? `<div class="sub">${t('Choose your name to see your batches.')}</div>`
+      : list.length ? `<div class="sub">${t('Your batches:')}</div><div class="chips">${list.map(b => `<button class="chipbtn" data-id="${esc(b.id)}"><bdi>${esc(b.id)}</bdi><small>${t('Area {a}', {a:esc(b.area)})}</small></button>`).join('')}</div>`
+      : `<div class="note warn" style="margin:12px 0 0">${t('No open batch is assigned to you. Ask your supervisor, then tap ↻ Update data.')}</div>`;
+    box.querySelectorAll('.chipbtn').forEach(b => b.onclick = () => { sId.value = b.dataset.id; });
+  };
+  if (isCount) { $('#sPicker').onchange = drawBatches; $('#sPicker').oninput = drawBatches; drawBatches(); }
+  app.querySelectorAll('.chipbtn').forEach(b => b.onclick = () => { sId.value = b.dataset.id; });
+  sId.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#sGo').click(); } };
+  $('#sGo').onclick = async () => {
+    const picker = $('#sPicker').value.trim();
+    let id = sId.value.trim().toUpperCase();
+    if (!picker) return toast(t('Choose your name'));
+    if (!id) { sId.focus(); return toast(t(isCount ? 'Enter the batch ID' : 'Enter the shipment ID')); }
+    if (isCount && batches.length) {
+      const b = batches.find(x => x.id.toUpperCase() === id);
+      if (!b) return toast(t('This batch is not in the batch list. Check the Batch ID with your supervisor.'));
+      if (!myBatches(picker).includes(b)) return toast(t('Batch {id} is assigned to {p}. One batch, one person.', {id:b.id, p:pn(b.assigned)}));
+      id = b.id;
+    }
+    if (!isCount) {
+      let k = findShip(id);
+      if (!k && navigator.onLine && !demo()) { toast(t('Looking for the shipment…')); await refresh(false); k = findShip(id); }
+      if (!k) return toast(t(navigator.onLine || demo() ? 'This shipment is not in the open pick lists' : 'Not saved on this phone. Connect to Wi-Fi and update data.'));
+      id = k;
+    }
+    startSession(mode, picker, id);
+  };
+}
+
+/* ---------- stock take ----------
+   Rules on the phone: only your own batches; location must come from the supervisor's list for the batch's area;
+   the same SKU in the same location twice asks "add or replace"; a closed batch takes no more counts. */
+function renderCount(app){
+  setTitle(t('Stock take'), `${pn(session.picker)} · ${t('Batch {id}', {id:session.id})}`);
+  const voided = voidSet();
+  const batches = cache.batches || [];
+  const batch = batches.find(b => b.id.toUpperCase() === session.id.toUpperCase());
+  const closed = batches.length > 0 && (!batch || (batch.assigned && batch.assigned.toUpperCase() !== session.picker.toUpperCase()));
+  const area = batch ? batch.area : '';
+  const allLocs = cache.locations || [];
+  const locs = allLocs.filter(l => !area || l.area.toUpperCase() === area.toUpperCase()).map(l => l.loc).sort((a, b) => a.localeCompare(b, undefined, {numeric:true}));
+  const needLoc = allLocs.length > 0;
+  const lastLoc = store.get('lastLoc_' + session.id, '');
+  const mine = events.filter(e => e.type === 'count' && e.batch === session.id && e.picker === session.picker && !voided.has(e.id)).reverse();
+  const total = mine.reduce((a, e) => a + e.qty, 0);
+  app.innerHTML = `
+    ${closed ? `<div class="note warn">${t('This batch is closed or no longer assigned to you. Counts are not accepted.')}</div>` : ''}
+    ${needLoc && !locs.length ? `<div class="note warn">${t('No locations for area {a} yet. Ask your supervisor to add them, then tap ↻.', {a:esc(area)})}</div>` : ''}
+    <div class="card">
+      ${needLoc ? `<label>${t('Location')}${area ? ' · ' + t('Area {a}', {a:esc(area)}) : ''}</label>
+        <div class="inrow"><select id="cLoc"><option value="">${t('Choose the location')}</option>${locs.map(l => `<option value="${esc(l)}" ${l === lastLoc ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+        <button class="scanb" id="locScan" aria-label="Scan location">${IC.scan}</button><button class="scanb" id="locRf" aria-label="Update">↻</button></div>` : ''}
+      <label>SKU</label>${scanField('<input id="cSku" autocomplete="off" autocapitalize="characters" placeholder="' + t('Scan or type SKU') + '">', 'cSku')}
+      <label>${t('Count')}</label><input id="cQty" type="number" inputmode="numeric" min="0" step="1" placeholder="${t('Qty')}">
+      <button class="btn primary big1" id="cSave" ${closed ? 'disabled' : ''}>${t('Save count')}</button></div>
+    <h3>${t('Your counts in this batch')} <small>${t('{n} entries · {t} pcs', {n:mine.length, t:total})}</small></h3>
+    <div class="list">${mine.map(e => `<div class="row"><div class="grow"><div class="sku">${esc(e.sku)}</div>
+      <div class="muted">${e.loc ? `<span class="loc">${esc(e.loc)}</span> ` : ''}${clock(e.at)} · ${t(e.syncedAt ? '✓ sent' : e.demo ? 'demo' : 'waiting to send')}</div></div>
+      <div class="qtybig">${e.qty}</div><button class="btn sm" data-void="${esc(e.id)}">${t('Undo')}</button></div>`).join('') || `<div class="empty">${t('No counts yet')}</div>`}</div>`;
+  const sku = $('#cSku'), qty = $('#cQty'), sel = $('#cLoc');
+  autoFocus(sku);
+  if (sel) {
+    sel.onchange = () => store.set('lastLoc_' + session.id, sel.value);
+    $('#locScan').onclick = () => openScanner(code => {
+      const m = locs.find(l => l.toUpperCase() === code.trim().toUpperCase());
+      if (!m) return toast(allLocs.some(l => l.loc.toUpperCase() === code.trim().toUpperCase()) ? t('{l} is not in area {a}', {l:code, a:area}) : t('{l} is not in the location list', {l:code}));
+      sel.value = m; store.set('lastLoc_' + session.id, m); toast(m);
+    });
+    $('#locRf').onclick = async () => { await refresh(true); renderCount(app); };
+  }
+  sku.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (sku.value.trim()) qty.focus(); } };
+  qty.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(); } };
+  $('#cSave').onclick = save;
+  async function save(){
+    if (closed) return toast(t('This batch is closed or no longer assigned to you. Counts are not accepted.'));
+    const loc = sel ? sel.value : '';
+    const s = sku.value.trim().toUpperCase(), q = toInt(qty.value);
+    if (needLoc && !loc) { toast(t('Choose the location first')); return sel && sel.focus(); }
+    if (!s) { toast(t('Enter the SKU')); return sku.focus(); }
+    if (q === null) { toast(t('Enter the count (whole number)')); return qty.focus(); }
+    if (!await bigQtyOk(q)) return qty.focus();
+    const same = mine.filter(e => e.sku === s && (e.loc || '') === loc);
+    if (same.length) {
+      const was = same.reduce((a, e) => a + e.qty, 0);
+      const c = await modal({title:t('Already counted here'), text:t('<b>{s}</b> in {l} already has <b>{n}</b>. What should happen to {q}?', {s:esc(s), l:esc(loc || '-'), n:was, q}),
+        choices:['Add to the earlier count', 'Replace the earlier count'], okText:t('Save')});
+      if (!c) return;
+      if (c === 'Replace the earlier count') same.forEach(e => addEvent({type:'void', ref:e.id}));
+    }
+    addEvent({type:'count', batch:session.id, sku:s, qty:q, loc, area});
+    toast(t('Saved {s}: {q}', {s, q}));
+    renderCount(app);
+  }
+  app.querySelectorAll('[data-void]').forEach(b => b.onclick = async () => {
+    const e = events.find(x => x.id === b.dataset.void);
+    if (await confirmM(t('Undo this count?'), t('{sku}: {q} pcs will be removed from the batch.', {sku:esc(e.sku), q:e.qty}), t('Undo count'), true)) {
+      addEvent({type:'void', ref:e.id}); renderCount(app);
+    }
+  });
+}
+
+/* ---------- picking ---------- */
+function renderPick(app){
+  const st = shipmentState(session.id);
+  if (!st) { app.innerHTML = `<div class="note warn">${t('Shipment {id} is no longer open.', {id:esc(session.id)})}</div><button class="btn" id="home">${t('Back to home')}</button>`; $('#home').onclick = endSession; return; }
+  setTitle(t('Picking'), `${pn(session.picker)} · ${iso(session.id)}`);
+  const q = ui.q.trim().toUpperCase();
+  const byBin = (a, b) => (a.bin || '~').localeCompare(b.bin || '~', undefined, {numeric:true}) || a.sku.localeCompare(b.sku, undefined, {numeric:true});
+  const todo = st.lines.filter(l => l.need > 0).sort(byBin);
+  const done = st.lines.filter(l => l.done).sort((a, b) => b.pickedAt - a.pickedAt);
+  const noStock = st.lines.filter(l => l.waiting).length;
+  const list = (ui.tab === 'todo' ? todo : done).filter(l => lineMatch(l, q));
+  const head = l => `<div class="loc">${esc(l.bin || t('No bin'))}</div>${l.bins && l.bins !== l.bin ? ` <span class="muted">${t('also {b}', {b:esc(l.bins)})}</span>` : ''}
+      <div class="sku">${esc(l.sku)}${l.cs && l.cs !== l.sku ? ` <span class="muted">${esc(l.cs)}</span>` : ''}</div><div class="muted">${esc(l.name)} · ${t('line {n}', {n:esc(l.line)})}</div>`;
+  const todoRow = l => {
+    const ctn = l.mode === 'CARTON' && l.upc > 0 && l.need % l.upc === 0;
+    return `<div class="row" data-line="${esc(l.line)}"><div class="grow">${head(l)}
+      <div class="muted">${l.repick ? `<span class="badge over">${t('RE-PICK')}</span> ${t('{n} already picked · ', {n:l.picked})}` : ''}${t('Pick')} <b class="req">${esc(qtyText(l, l.need))}</b></div></div>
+      <input class="qty" type="number" inputmode="numeric" min="0" placeholder="${t(ctn ? 'Ctn' : 'Pcs')}"><button class="btn primary sm save">${t('Save')}</button></div>`;
+  };
+  const doneRow = l => {
+    const b = l.picked < l.target ? `<span class="badge short">${t('SHORT {n}', {n:l.target - l.picked})}</span>` : l.picked < l.qty ? `<span class="badge over">${t('NO STOCK {n}', {n:l.qty - l.picked})}</span>` : `<span class="badge full">${t('FULL')}</span>`;
+    return `<div class="row" data-line="${esc(l.line)}"><div class="grow">${head(l)}
+      <div class="muted">${b} ${esc(t(l.reason))}${l.pickedBy ? ' · ' + esc(l.pickedBy) + ' ' + clock(l.pickedAt) : ''}</div></div>
+      <div class="qtybig">${l.picked}<span class="muted">/${l.qty}</span></div>${l.lastRound ? `<button class="btn sm undo">${t('Undo')}</button>` : ''}</div>`;
+  };
+  app.innerHTML = `
+    ${scanField(`<input id="q" class="search" placeholder="${t('Search SKU, FNSKU or bin')}" value="${esc(ui.q)}" autocomplete="off" autocapitalize="characters">`, 'q')}
+    <div class="tabs"><button data-tab="todo" class="${ui.tab === 'todo' ? 'on' : ''}">${t('To pick {n}', {n:todo.length})}</button>
+      <button data-tab="done" class="${ui.tab === 'done' ? 'on' : ''}">${t('Picked {n}', {n:done.length})}</button><button class="rf" id="rf" title="Update">↻</button></div>
+    ${!todo.length ? `<div class="note ok"><span>${t('All lines picked ✔')}</span><button class="btn sm okb" id="toLabel">${t('Go to labeling')}</button></div>` : ''}
+    ${noStock && ui.tab === 'todo' ? `<div class="note warn">${noStock > 1 ? t('{n} lines have no stock to prepare yet. They appear here when the prep sheet is updated and sent again.', {n:noStock}) : t('1 line has no stock to prepare yet. It appears here when the prep sheet is updated and sent again.')}</div>` : ''}
+    <div class="list">${list.map(ui.tab === 'todo' ? todoRow : doneRow).join('') || `<div class="empty">${t(q ? 'No match in this tab' : 'Nothing here')}</div>`}</div>`;
+  wireWork(app, () => renderPick(app), () => {
+    if (ui.tab !== 'todo') return;
+    const ex = todo.filter(l => exactMatch(l, q)), m = ex.length ? ex : todo.filter(l => lineMatch(l, q));
+    if (m.length === 1) { ui.q = q; renderPick(app); const i = app.querySelector(`.row[data-line="${CSS.escape(m[0].line)}"] input.qty`); if (i) i.focus(); }
+    else if (!m.length) toast(t('Not in this pick list'));
+  });
+  const tl = $('#toLabel'); if (tl) tl.onclick = () => startSession('label', session.picker, session.id);
+  app.querySelectorAll('.row').forEach(r => {
+    const l = st.lines.find(x => x.line === r.dataset.line);
+    const inp = r.querySelector('input.qty');
+    if (inp) {
+      inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); savePick(l, inp.value); } };
+      r.querySelector('.save').onclick = () => savePick(l, inp.value);
+    }
+    const un = r.querySelector('.undo');
+    if (un) un.onclick = async () => {
+      const lr = l.lastRound;
+      if (await confirmM(t('Undo the last pick?'), t('{sku} line {line}: {q} pcs picked by {p} go back to “To pick”.', {sku:esc(l.sku), line:esc(l.line), q:lr.qty, p:esc(lr.picker)}), t('Undo'), true)) {
+        addEvent({type:'void', ref:lr.id}); renderPick(app);
+      }
+    };
+  });
+  async function savePick(l, val){
+    let n = toInt(val);
+    if (n === null) return toast(t('Enter the picked qty'));
+    const ctn = l.mode === 'CARTON' && l.upc > 0 && l.need % l.upc === 0;
+    if (ctn) n = n * l.upc;
+    if (!await bigQtyOk(n)) return;
+    let reason = '';
+    if (n < l.need) {
+      reason = await modal({title:t('Short pick'), text:t('<b>{sku}</b>: picked <b>{n}</b> of {need}. Why?', {sku:esc(l.sku), n:esc(qtyText(l, n)), need:esc(qtyText(l, l.need))}), choices:SHORT_REASONS, okText:t('Save short')});
+      if (!reason) return;
+    }
+    if (n > l.need && !await confirmM(t('More than needed'), t('<b>{sku}</b>: picked <b>{n}</b> pcs but only {need} needed. Save anyway?', {sku:esc(l.sku), n, need:l.need}), t('Save'))) return;
+    addEvent({type:'pick', shipment:session.id, line:l.line, sku:l.sku, bin:l.bin, target:l.target, gen:l.gen || 0, qty:n, reason});
+    toast(t('{sku} saved', {sku:l.sku})); ui.q = ''; ui.focus = wedge(); renderPick(app);
+  }
+}
+
+/* shared: search box, tabs, refresh button */
+function wireWork(app, rerender, onEnter){
+  const q = $('#q');
+  if (ui.focus) { q.focus(); ui.focus = false; }
+  q.oninput = () => { ui.q = q.value; ui.focus = true; const pos = q.selectionStart; rerender(); const n = $('#q'); try { n.setSelectionRange(pos, pos); } catch(e){} };
+  q.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); onEnter(); } };
+  app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; rerender(); });
+  $('#rf').onclick = async () => { $('#rf').disabled = true; await refresh(true); rerender(); };
+}
+
+/* ---------- labeling ---------- */
+function renderLabel(app){
+  clearInterval(timerInt);
+  const st = shipmentState(session.id);
+  if (!st) { app.innerHTML = `<div class="note warn">${t('Shipment {id} is no longer open.', {id:esc(session.id)})}</div><button class="btn" id="home">${t('Back to home')}</button>`; $('#home').onclick = endSession; return; }
+  setTitle(t('Labeling'), `${pn(session.picker)} · ${iso(session.id)}`);
+  let al = store.get('activeLabel', null);
+  const other = al && al.start && al.shipment !== session.id ? al : null;
+  if (al && al.shipment !== session.id) al = null;
+  const q = ui.q.trim().toUpperCase();
+  const todo = st.lines.filter(l => l.toLabel > 0).sort((a, b) => a.sku.localeCompare(b.sku, undefined, {numeric:true}) || a.line.localeCompare(b.line, undefined, {numeric:true}));
+  const done = st.labels.slice().sort((a, b) => b.end - a.end);
+  const lineOf = id => st.lines.find(l => l.line === id) || {};
+  const tList = todo.filter(l => lineMatch(l, q));
+  const dList = done.filter(x => { const l = lineOf(x.line); return !q || lineMatch(l, q) || String(x.picker).toUpperCase().includes(q) || String(x.box).toUpperCase().includes(q); });
+  const remOf = id => { const l = todo.find(x => x.line === id); return l ? l.toLabel : 0; };
+  const cur = al ? lineOf(al.line) : null;
+  const panel = al ? `<div class="panel">
+      <div class="muted">${t(al.start ? 'Labeling now' : 'Selected')} · ${t('line {n}', {n:esc(al.line)})}</div>
+      <div class="psku">${esc(al.sku)}${cur.cs && cur.cs !== al.sku ? ` <span class="muted">${esc(cur.cs)}</span>` : ''}</div>
+      <div class="muted">${esc(cur.name || '')}</div>
+      <div class="fnsku">${esc(cur.fn || '')}</div>
+      <label>${t('Qty to label ({n} left)', {n:remOf(al.line)})}</label><input id="lQty" type="number" inputmode="numeric" min="1" value="${esc(al.qty)}">
+      <div class="two"><div><label>${t('Box no.')}</label><input id="lBox" dir="ltr" value="${esc(al.box || '')}" placeholder="${t('e.g. 65 or 65-67')}" inputmode="text" autocomplete="off"></div>
+        <div><label>${t('Carton size')}</label><select id="lCtn">${CARTON_SIZES.map(c => `<option value="${esc(c)}" ${c === al.carton ? 'selected' : ''}>${esc(t(c))}</option>`).join('')}</select></div></div>
+      ${al.start ? `<div class="timer" id="timer">${dur(Date.now() - al.start)}</div><button class="btn danger big1" id="lEnd">${t('■ End')}</button>`
+                 : `<button class="btn okb big1" id="lStart">${t('▶ Start')}</button>`}
+      <button class="btn ghost" id="lCancel">${t(al.start ? 'Cancel this job' : 'Choose another line')}</button></div>` : '';
+  app.innerHTML = `
+    ${other ? `<div class="note warn">${t('You have <b>{sku}</b> running on shipment {ship}. End it there first.', {sku:esc(other.sku), ship:esc(other.shipment)})}</div>` : ''}
+    ${panel}
+    ${scanField(`<input id="q" class="search" placeholder="${t('Search SKU, FNSKU or box')}" value="${esc(ui.q)}" autocomplete="off" autocapitalize="characters">`, 'q')}
+    <div class="tabs"><button data-tab="todo" class="${ui.tab === 'todo' ? 'on' : ''}">${t('To label {n}', {n:todo.length})}</button>
+      <button data-tab="done" class="${ui.tab === 'done' ? 'on' : ''}">${t('Labelled {n}', {n:done.length})}</button><button class="rf" id="rf" title="Update">↻</button></div>
+    <div class="list">${ui.tab === 'todo'
+      ? (tList.map(l => `<div class="row tap ${al && al.line === l.line ? 'sel' : ''}" data-line="${esc(l.line)}"><div class="grow">
+          <div class="sku">${esc(l.sku)}${l.cs && l.cs !== l.sku ? ` <span class="muted">${esc(l.cs)}</span>` : ''}</div>
+          <div class="muted">${esc(l.fn)} · ${esc(l.name)} · ${t('line {n}', {n:esc(l.line)})}</div>
+          <div class="muted">${t('Picked {p}', {p:l.picked})}${l.labelled ? t(' · labelled {n}', {n:l.labelled}) : ''}</div></div><div class="qtybig">${l.toLabel}</div></div>`).join('')
+          || `<div class="empty">${t(q ? 'No match' : 'Nothing waiting. Picked lines appear here (tap ↻ to update).')}</div>`)
+      : (dList.map(x => { const l = lineOf(x.line); return `<div class="row"><div class="grow"><div class="sku">${esc(x.sku)}${l.cs && l.cs !== x.sku ? ` <span class="muted">${esc(l.cs)}</span>` : ''}</div>
+          <div class="muted">${x.box ? t('Box {b} · ', {b:esc(x.box)}) : ''}${t('{p} · {t} · took {d}', {p:esc(x.picker), t:clock(x.end), d:dur(x.end - x.start)})}</div></div><div class="qtybig">${x.qty}</div>
+          ${x.picker === session.picker ? `<button class="btn sm" data-void="${esc(x.id)}">${t('Undo')}</button>` : ''}</div>`; }).join('')
+          || `<div class="empty">${t(q ? 'No match' : 'Nothing labelled yet')}</div>`)}</div>`;
+
+  const select = id => {
+    if (other) return toast(t('End the running job first'));
+    const c = store.get('activeLabel', null);
+    if (c && c.start) return toast(t('Press End on the current line first'));
+    const l = lineOf(id);
+    store.set('activeLabel', {shipment:session.id, line:id, sku:l.sku, qty:remOf(id), box:'', carton:l.mode === 'CARTON' ? 'Original carton' : store.get('lastCarton', CARTON_SIZES[0]), start:null, picker:session.picker});
+    ui.q = ''; renderLabel(app); window.scrollTo(0, 0);
+  };
+  wireWork(app, () => renderLabel(app), () => {
+    if (ui.tab !== 'todo') return;
+    const ex = tList.filter(l => exactMatch(l, q)), m = ex.length ? ex : tList;
+    if (m.length === 1) select(m[0].line); else if (!m.length) toast(t('Not waiting for labels in this shipment')); else toast(t('{n} lines match. Tap the right one', {n:m.length}));
+  });
+  app.querySelectorAll('.row.tap').forEach(r => r.onclick = () => select(r.dataset.line));
+  app.querySelectorAll('[data-void]').forEach(b => b.onclick = async () => {
+    const x = done.find(d => d.id === b.dataset.void);
+    if (await confirmM(t('Undo this labelling?'), t('{sku}: {q} pcs go back to “To label”.', {sku:esc(x.sku), q:x.qty}), t('Undo'), true)) { addEvent({type:'void', ref:x.id}); renderLabel(app); }
+  });
+  if (!al) return;
+  const keep = () => { const a = store.get('activeLabel', null); if (a) { a.qty = $('#lQty').value; a.box = $('#lBox').value.trim(); a.carton = $('#lCtn').value; store.set('activeLabel', a); } };
+  ['#lQty', '#lBox'].forEach(s => $(s).oninput = keep); $('#lCtn').onchange = keep;
+  const checkBox = v => !v || /^\d+(\s*[-,]\s*\d+)*$/.test(v);
+  const st1 = $('#lStart');
+  if (st1) st1.onclick = () => {
+    const n = toInt($('#lQty').value), rem = remOf(al.line);
+    if (!n) return toast(t('Enter the qty to label'));
+    if (n > rem) return toast(t('Only {n} left to label', {n:rem}));
+    keep(); store.set('activeLabel', Object.assign(store.get('activeLabel'), {qty:n, start:Date.now()})); renderLabel(app);
+  };
+  const en = $('#lEnd');
+  if (en) {
+    timerInt = setInterval(() => { const t = $('#timer'); if (t) t.textContent = dur(Date.now() - al.start); }, 1000);
+    en.onclick = async () => {
+      keep();
+      const n = toInt($('#lQty').value), rem = remOf(al.line), box = $('#lBox').value.trim().replace(/\s+/g, ''), carton = $('#lCtn').value;
+      if (!n) return toast(t('Enter the qty labelled'));
+      if (n > rem) return toast(t('Only {n} left to label', {n:rem}));
+      if (!checkBox(box)) return toast(t('Box no.: use numbers like 65, 65-67 or 65,67'));
+      if (!box && cur.mode !== 'CARTON' && !await confirmM(t('No box number?'), t('Save without a box number?'), t('Save'))) return;
+      const end = Date.now();
+      addEvent({type:'label', shipment:session.id, line:al.line, sku:al.sku, qty:n, start:al.start, end, box, carton});
+      store.set('lastCarton', carton); store.del('activeLabel');
+      toast(t('{sku}: {n} pcs labelled in {d}', {sku:al.sku, n, d:dur(end - al.start)})); ui.focus = wedge(); renderLabel(app);
+    };
+  }
+  $('#lCancel').onclick = async () => {
+    if (al.start && !await confirmM(t('Cancel this job?'), t('The timing for {sku} will not be saved.', {sku:esc(al.sku)}), t('Cancel job'), true)) return;
+    store.del('activeLabel'); renderLabel(app);
+  };
+}
+
+/* ---------- supervisor view (demo only) ----------
+   Stands in for the Google Sheet: Batches, Locations and the results tabs, with the same checks as Code.gs. */
+function sheetModel(){
+  const voided = voidSet(), U = x => String(x || '').toUpperCase();
+  const counts = events.filter(e => e.type === 'count' && !voided.has(e.id));
+  const batches = new Map((cache.batches || []).concat(cache.closedBatches || []).map(b => [U(b.id), b]));
+  const replaced = new Map(); batches.forEach(b => { if (b.replaces) replaced.set(U(b.replaces), b.id); });
+  const locs = new Map((cache.locations || []).map(l => [U(l.loc), l.area]));
+  const pair = e => U(e.sku) + '|' + U(e.loc);
+  const recounted = new Map();
+  counts.forEach(e => { const b = batches.get(U(e.batch)); if (b && b.replaces) { if (!recounted.has(U(b.id))) recounted.set(U(b.id), new Set()); recounted.get(U(b.id)).add(pair(e)); } });
+  const replacedBy = e => { const rec = replaced.get(U(e.batch)); const x = rec && recounted.get(U(rec)); return x && x.has(pair(e)) ? rec : ''; };
+  const active = e => !replacedBy(e);
+  const seen = new Map();
+  counts.forEach(e => { if (!active(e) || !e.loc) return; const k = U(e.sku) + '|' + U(e.loc); if (!seen.has(k)) seen.set(k, new Set()); seen.get(k).add(e.batch); });
+  const rows = counts.map(e => {
+    const f = [], b = batches.get(U(e.batch));
+    if (!b) f.push(t('Unknown batch'));
+    if (b && b.assigned && U(b.assigned) !== U(e.picker)) f.push(t('Batch is assigned to {p}', {p:pn(b.assigned)}));
+    if (replacedBy(e)) f.push(t('Replaced by recount {b}', {b:replacedBy(e)}));
+    if (locs.size && !e.loc) f.push(t('No location'));
+    if (e.loc) { const a = locs.get(U(e.loc)); if (a === undefined) f.push(t('Unknown location')); else if (b && b.area && U(a) !== U(b.area)) f.push(t('Location not in area {a}', {a:b.area})); }
+    if (e.loc && active(e)) { const x = seen.get(U(e.sku) + '|' + U(e.loc)); if (x && x.size > 1) f.push(t('Same SKU and location also counted in {b}', {b:[...x].filter(y => y !== e.batch).join(', ')})); }
+    return Object.assign({check:f.join('; '), issue:f.some(x => x.indexOf(t('Replaced by recount {b}', {b:''}).replace(/[\u2068\u2069]/g, '').trim()) !== 0)}, e);
+  });
+  const sum = new Map(), tot = new Map();
+  rows.forEach(r => {
+    if (!active(r)) return;
+    const k = U([r.batch, r.loc, r.sku].join('|'));
+    const o = sum.get(k) || {batch:r.batch, loc:r.loc, sku:r.sku, q:0, n:0, c:0}; o.q += r.qty; o.n++; if (r.issue) o.c++; sum.set(k, o);
+    const t2 = tot.get(U(r.sku)) || {sku:r.sku, q:0, locs:new Set(), bs:new Set(), c:0}; t2.q += r.qty; if (r.loc) t2.locs.add(r.loc); t2.bs.add(r.batch); if (r.issue) t2.c++; tot.set(U(r.sku), t2);
+  });
+  const by = (a, b) => String(a).localeCompare(String(b), undefined, {numeric:true});
+  return {rows, summary:[...sum.values()].sort((a, b) => by(a.batch, b.batch) || by(a.loc, b.loc) || by(a.sku, b.sku)), totals:[...tot.values()].sort((a, b) => by(a.sku, b.sku))};
+}
+
+function renderSupervisor(app){
+  setTitle(t('Supervisor view (demo)'), t('Stands in for the Google Sheet'));
+  ui.stab = ui.stab || 'batches';
+  const pk = cache.pickers || [], allB = (cache.batches || []).concat(cache.closedBatches || []);
+  const areas = [...new Set((cache.locations || []).map(l => l.area))].sort();
+  const save = () => { store.set('cache', cache); renderSupervisor(app); };
+  const opt = (list, v, blank) => (blank !== undefined ? `<option value="">${esc(blank)}</option>` : '') + list.map(x => `<option value="${esc(x)}" ${x === v ? 'selected' : ''}>${esc(pn(x))}</option>`).join('');
+  const m = sheetModel();
+  let body = '';
+  if (ui.stab === 'batches') {
+    body = `<div class="note">${t('Each batch: one area, one person. Changes reach the phones the next time they refresh.')}</div>
+      ${allB.map(b => { const closed = (cache.closedBatches || []).includes(b); return `<div class="card"><div class="sku"><bdi>${esc(b.id)}</bdi> <span class="muted">${t('Area {a}', {a:esc(b.area)})}${b.replaces ? ' · ' + t('replaces {b}', {b:esc(b.replaces)}) : ''}</span></div>
+        <div class="two"><div><label>${t('Assigned to')}</label><select data-assign="${esc(b.id)}">${opt(pk, b.assigned, t('Anyone'))}</select></div>
+        <div><label>${t('Status')}</label><select data-status="${esc(b.id)}"><option value="Open">${t('Open')}</option><option value="Closed" ${closed ? 'selected' : ''}>${t('Closed')}</option></select></div></div></div>`; }).join('')}
+      <div class="card"><h3 style="margin-top:0">${t('Add a batch')}</h3>
+        <label>${t('Batch ID')}</label><input id="nbId" placeholder="2612-B02" autocapitalize="characters" dir="ltr">
+        <div class="two"><div><label>${t('Area')}</label><select id="nbArea">${opt(areas, '')}</select></div>
+          <div><label>${t('Assigned to')}</label><select id="nbWho">${opt(pk, '', t('Anyone'))}</select></div></div>
+        <label>${t('Replaces batch (recount only)')}</label><select id="nbRep">${opt(allB.map(b => b.id), '', '—')}</select>
+        <button class="btn primary" id="nbAdd">${t('Add batch')}</button></div>`;
+  } else if (ui.stab === 'locs') {
+    body = `<div class="note">${t('Add a location during the count. Counters see it after tapping ↻.')}</div>
+      <div class="card"><div class="two"><div><label>${t('Location')}</label><input id="nlLoc" placeholder="A02-02-001" dir="ltr" autocapitalize="characters"></div>
+        <div><label>${t('Area')}</label><select id="nlArea">${opt(areas, '')}</select></div></div><button class="btn primary" id="nlAdd">${t('Add location')}</button></div>
+      ${areas.map(a => `<h3>${t('Area {a}', {a:esc(a)})}</h3><div class="chips">${(cache.locations || []).filter(l => l.area === a).map(l => `<span class="loc">${esc(l.loc)}</span>`).join(' ')}</div>`).join('')}`;
+  } else {
+    const flagged = m.rows.filter(r => r.issue);
+    body = `<h3>CountTotals <small>${t('final count per SKU')}</small></h3>
+      <div class="list">${m.totals.map(x => `<div class="row"><div class="grow"><div class="sku">${esc(x.sku)}</div><div class="muted">${[...x.locs].map(l => `<span class="loc">${esc(l)}</span>`).join(' ')} · ${[...x.bs].map(b => `<bdi>${esc(b)}</bdi>`).join(', ')}${x.c ? ` · <span class="badge short">${t('{n} with checks', {n:x.c})}</span>` : ''}</div></div><div class="qtybig">${x.q}</div></div>`).join('') || `<div class="empty">${t('No counts yet. Count something on the Stock take screen first.')}</div>`}</div>
+      <h3>${t('Checks')} <small>${flagged.length}</small></h3>
+      <div class="list">${flagged.map(r => `<div class="row"><div class="grow"><div class="sku">${esc(r.sku)} <span class="muted"><bdi>${esc(r.batch)}</bdi> · ${esc(pn(r.picker))}</span></div><div class="muted">${r.loc ? `<span class="loc">${esc(r.loc)}</span> ` : ''}<span style="color:var(--bad)">${esc(r.check)}</span></div></div><div class="qtybig">${r.qty}</div></div>`).join('') || `<div class="empty">${t('No checks. Everything follows the rules.')}</div>`}</div>
+      <h3>CountSummary <small>${t('per batch, location and SKU')}</small></h3>
+      <div class="list">${m.summary.map(x => `<div class="row"><div class="grow"><div class="sku">${esc(x.sku)}</div><div class="muted"><bdi>${esc(x.batch)}</bdi> · <span class="loc">${esc(x.loc || '-')}</span> · ${t('{n} entries', {n:x.n})}</div></div><div class="qtybig">${x.q}</div></div>`).join('') || `<div class="empty">—</div>`}</div>`;
+  }
+  app.innerHTML = `<div class="tabs"><button data-st="batches" class="${ui.stab === 'batches' ? 'on' : ''}">${t('Batches')}</button><button data-st="locs" class="${ui.stab === 'locs' ? 'on' : ''}">${t('Locations')}</button><button data-st="res" class="${ui.stab === 'res' ? 'on' : ''}">${t('Results')}</button></div>${body}`;
+  app.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { ui.stab = b.dataset.st; renderSupervisor(app); });
+  app.querySelectorAll('[data-assign]').forEach(sl => sl.onchange = () => { allB.find(b => b.id === sl.dataset.assign).assigned = sl.value; save(); toast(t('Saved')); });
+  app.querySelectorAll('[data-status]').forEach(sl => sl.onchange = () => {
+    const b = allB.find(x => x.id === sl.dataset.status);
+    cache.batches = (cache.batches || []).filter(x => x !== b); cache.closedBatches = (cache.closedBatches || []).filter(x => x !== b);
+    (sl.value === 'Closed' ? cache.closedBatches : cache.batches).push(b); save(); toast(t('Saved'));
+  });
+  const nb = $('#nbAdd');
+  if (nb) nb.onclick = () => {
+    const id = $('#nbId').value.trim().toUpperCase();
+    if (!id) return toast(t('Enter the batch ID'));
+    if (allB.some(b => b.id.toUpperCase() === id)) return toast(t('Batch ID {id} already exists', {id}));
+    cache.batches.push({id, area:$('#nbArea').value, assigned:$('#nbWho').value, replaces:$('#nbRep').value}); save(); toast(t('Saved'));
+  };
+  const nl = $('#nlAdd');
+  if (nl) nl.onclick = () => {
+    const loc = $('#nlLoc').value.trim().toUpperCase();
+    if (!loc) return toast(t('Enter the location'));
+    if ((cache.locations || []).some(l => l.loc.toUpperCase() === loc)) return toast(t('{l} is already in the list', {l:loc}));
+    cache.locations.push({loc, area:$('#nlArea').value}); save(); toast(t('Saved'));
+  };
+}
+
+/* ---------- settings ---------- */
+function renderSettings(app){
+  setTitle(t('Settings'), t('Version {v}', {v:VERSION}));
+  app.innerHTML = `<div class="card">
+      <label>${t('Language')}</label><select id="stLang"><option value="en" ${lang === 'en' ? 'selected' : ''}>English</option><option value="ar" ${lang === 'ar' ? 'selected' : ''}>العربية</option></select>
+      <label>${t('Back-end link (Apps Script web app URL)')}</label><input id="stUrl" dir="ltr" value="${esc(cfg.url)}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+      <label>${t('Access token')}</label><input id="stTok" dir="ltr" value="${esc(cfg.token)}" autocomplete="off">
+      <label>${t('Phone name')}</label><input id="stDev" value="${esc(cfg.device)}" autocomplete="off">
+      <label>${t('How this phone scans')}</label><select id="stMode"><option value="camera" ${!wedge() ? 'selected' : ''}>${t('Phone camera (scan button)')}</option><option value="wedge" ${wedge() ? 'selected' : ''}>${t('Built-in scanner (keyboard mode)')}</option></select>
+      <button class="btn primary" id="stSave">${t('Save and test')}</button>
+      <div class="muted" style="margin-top:8px">${t('Leave the link empty to use demo mode.')}</div></div>
+    <div class="card"><div>${t('Waiting to send:')} <b>${pendingCount()}</b></div>${lastError ? `<div class="muted">${t('Last error: {e}', {e:esc(lastError)})}</div>` : ''}
+      <button class="btn" id="stSync">${t('Send now')}</button></div>
+    <div class="card"><button class="btn danger" id="stReset">${t('Clear data on this phone')}</button>
+      <div class="muted" style="margin-top:8px">${t('Removes saved lists and records already sent. Records not sent yet are kept.')}</div></div>`;
+  $('#stLang').onchange = () => setLang($('#stLang').value);
+  $('#stSave').onclick = async () => {
+    const url = $('#stUrl').value.trim(), was = demo();
+    cfg = {url, token:$('#stTok').value.trim(), device:$('#stDev').value.trim() || cfg.device, mode:$('#stMode').value}; store.set('cfg', cfg);
+    if (!url) { cache = demoData(); store.set('cache', cache); toast(t('Demo mode on')); updateChip(); return; }
+    if (was) { events = events.filter(e => !e.demo); saveEvents(); cache = EMPTY(); store.set('cache', cache); store.del('activeLabel'); }
+    updateChip();
+    try { await api({action:'ping'}); toast(t('Connected ✔')); await refresh(false); }
+    catch (e) { toast(t('Connection failed: {e}', {e:e.message})); }
+    renderSettings(app);
+  };
+  $('#stSync').onclick = async () => { await sync(); toast(pendingCount() ? t('Some records are still waiting: {e}', {e:lastError || t('Offline')}) : t('All sent ✔')); renderSettings(app); };
+  $('#stReset').onclick = async () => {
+    if (!await confirmM(t('Clear data on this phone?'), t('Saved pick lists and sent records will be removed. Unsent records stay.'), t('Clear'), true)) return;
+    events = events.filter(e => !e.syncedAt && !e.demo); saveEvents();
+    cache = demo() ? demoData() : EMPTY(); store.set('cache', cache); store.del('activeLabel'); store.del('session'); session = null;
+    toast(t('Cleared')); updateChip(); renderSettings(app);
+  };
+}
+
+/* ---------- start-up ---------- */
+$('#backBtn').onclick = () => { if (!$('#scan').hidden) return closeScanner(); if (T[view]) endSession(); else go('home'); };
+$('#app').addEventListener('click', e => { const b = e.target.closest('[data-scan]'); if (b) { e.preventDefault(); const id = b.dataset.scan; openScanner(code => applyScan(id, code)); } });
+$('#syncChip').onclick = async () => {
+  if (demo()) return go('settings');
+  if (!navigator.onLine) return toast(t('Offline. {n} record(s) saved on this phone will send when back online.', {n:pendingCount()}));
+  await sync(); toast(pendingCount() ? t('Could not send: {e}', {e:lastError}) : t('All sent ✔'));
+};
+window.addEventListener('online', () => { updateChip(); sync(); });
+window.addEventListener('offline', updateChip);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+setInterval(sync, 30000);
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+render(); updateChip();
+if (!demo()) refresh(false).then(() => { if (view === 'home' || view.startsWith('setup-')) safeRender(); });
+</script>
+</body>
+</html>
