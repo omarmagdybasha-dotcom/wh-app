@@ -93,8 +93,12 @@ h3 small{color:var(--muted);font:500 13px system-ui,sans-serif}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .row .muted .badge{margin-inline-start:0}
 .timer{font-size:48px;text-align:center;font-variant-numeric:tabular-nums;margin-top:8px;color:var(--pri)}
-#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;font-size:15px;max-width:92%;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast{position:fixed;left:50%;top:64px;transform:translateX(-50%);box-shadow:0 4px 14px rgba(0,0,0,.25);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;font-size:15px;max-width:92%;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.show{opacity:1}
+#toast.err{background:var(--bad);color:#fff;font-weight:600}
+.ferr{color:var(--bad);font-size:14px;font-weight:600;margin-top:6px}
+.ferr:empty{display:none}
+input.bad{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-soft)}
 #modal{position:fixed;inset:0;background:rgba(20,20,19,.5);display:flex;align-items:center;justify-content:center;z-index:30;padding:16px}
 .mbox{background:var(--card);border-radius:18px;padding:18px;width:100%;max-width:420px}
 .mbox h3{margin:0 0 8px;font-size:21px}
@@ -128,7 +132,7 @@ h3 small{color:var(--muted);font:500 13px system-ui,sans-serif}
 
 <script>
 'use strict';
-const VERSION = '2.3.0';
+const VERSION = '2.3.2';
 const DEMO_VER = 4;   // bump to reset everyone's demo data
 // Modules shown on the home screen. Phase 1 = stock take only. Set pick/label to true to switch them on.
 const MODULES = {count:true, pick:false, label:false};
@@ -277,7 +281,9 @@ function applyScan(id, code){
 }
 
 let toastT;
-function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+function toast(msg, kind){ const el = $('#toast'); el.textContent = msg; el.classList.toggle('err', kind === 'err'); el.classList.add('show'); clearTimeout(toastT);
+  if (kind === 'err') { try { navigator.vibrate && navigator.vibrate([60, 60, 60]); } catch (e) {} }
+  toastT = setTimeout(() => el.classList.remove('show'), kind === 'err' ? 4000 : 2600); }
 
 function modal({title, text = '', input, choices, okText = t('OK'), cancelText = t('Cancel'), danger = false}){
   return new Promise(res => {
@@ -555,8 +561,8 @@ function renderSetup(app, mode){
     if (!id) { sId.focus(); return toast(t(isCount ? 'Enter the batch ID' : 'Enter the shipment ID')); }
     if (isCount && batches.length) {
       const b = batches.find(x => x.id.toUpperCase() === id);
-      if (!b) return toast(t('This batch is not in the batch list. Check the Batch ID with your supervisor.'));
-      if (!myBatches(picker).includes(b)) return toast(t('Batch {id} is assigned to {p}. One batch, one person.', {id:b.id, p:pn(b.assigned)}));
+      if (!b) return toast(t('This batch is not in the batch list. Check the Batch ID with your supervisor.'), 'err');
+      if (!myBatches(picker).includes(b)) return toast(t('Batch {id} is assigned to {p}. One batch, one person.', {id:b.id, p:pn(b.assigned)}), 'err');
       id = b.id;
     }
     if (!isCount) {
@@ -592,7 +598,7 @@ function renderCount(app){
       ${needLoc ? `<label>${t('Location')}${area ? ' · ' + t('Area {a}', {a:esc(area)}) : ''}</label>
         <div class="inrow"><select id="cLoc"><option value="">${t('Choose the location')}</option>${locs.map(l => `<option value="${esc(l)}" ${l === lastLoc ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
         <button class="scanb" id="locScan" aria-label="Scan location">${IC.scan}</button><button class="scanb" id="locRf" aria-label="Update">↻</button></div>` : ''}
-      <label>SKU</label>${scanField('<input id="cSku" autocomplete="off" autocapitalize="characters" placeholder="' + t('Scan or type SKU') + ' · T002">', 'cSku')}
+      <label>SKU</label>${scanField('<input id="cSku" autocomplete="off" autocapitalize="characters" placeholder="' + t('Scan or type SKU') + ' · T002">', 'cSku')}<div class="ferr" id="cSkuErr"></div>
       <label>${t('Count')}</label><input id="cQty" type="number" inputmode="numeric" min="0" step="1" placeholder="${t('Qty')}">
       <button class="btn primary big1" id="cSave" ${closed ? 'disabled' : ''}>${t('Save count')}</button></div>
     <h3>${t('Your counts in this batch')} <small>${t('{n} entries · {t} pcs', {n:mine.length, t:total})}</small></h3>
@@ -605,26 +611,28 @@ function renderCount(app){
     sel.onchange = () => store.set('lastLoc_' + session.id, sel.value);
     $('#locScan').onclick = () => openScanner(code => {
       const m = locs.find(l => l.toUpperCase() === code.trim().toUpperCase());
-      if (!m) return toast(allLocs.some(l => l.loc.toUpperCase() === code.trim().toUpperCase()) ? t('{l} is not in area {a}', {l:code, a:area}) : t('{l} is not in the location list', {l:code}));
+      if (!m) return toast(allLocs.some(l => l.loc.toUpperCase() === code.trim().toUpperCase()) ? t('{l} is not in area {a}', {l:code, a:area}) : t('{l} is not in the location list', {l:code}), 'err');
       sel.value = m; store.set('lastLoc_' + session.id, m); toast(m);
     });
     $('#locRf').onclick = async () => { await refresh(true); renderCount(app); };
   }
-  const fixSku = () => { if (!sku.value.trim()) return false; const n = normalizeSku(sku.value); sku.value = n.value; if (!n.ok) { toast(n.msg); sku.select(); } return n.ok; };
+  const skuErr = msg => { $('#cSkuErr').textContent = msg || ''; sku.classList.toggle('bad', !!msg); if (msg) toast(msg, 'err'); };
+  sku.oninput = () => { if ($('#cSkuErr').textContent) skuErr(''); };
+  const fixSku = () => { if (!sku.value.trim()) return false; const n = normalizeSku(sku.value); sku.value = n.value; if (!n.ok) { skuErr(n.msg); sku.select(); } else skuErr(''); return n.ok; };
   sku.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (fixSku()) qty.focus(); } };
   sku.onblur = () => { if (sku.value.trim()) { const n = normalizeSku(sku.value); if (n.ok) sku.value = n.value; } };
   qty.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(); } };
   $('#cSave').onclick = save;
   async function save(){
-    if (closed) return toast(t('This batch is closed or no longer assigned to you. Counts are not accepted.'));
+    if (closed) return toast(t('This batch is closed or no longer assigned to you. Counts are not accepted.'), 'err');
     const loc = sel ? sel.value : '';
     const q = toInt(qty.value);
-    if (needLoc && !loc) { toast(t('Choose the location first')); return sel && sel.focus(); }
-    if (!sku.value.trim()) { toast(t('Enter the SKU')); return sku.focus(); }
+    if (needLoc && !loc) { toast(t('Choose the location first'), 'err'); return sel && sel.focus(); }
+    if (!sku.value.trim()) { skuErr(t('Enter the SKU')); return sku.focus(); }
     const ns = normalizeSku(sku.value);
-    if (!ns.ok) { toast(ns.msg); sku.value = ns.value; return sku.focus(); }
+    if (!ns.ok) { sku.value = ns.value; skuErr(ns.msg); return sku.focus(); }
     const s = ns.value; sku.value = s;
-    if (q === null) { toast(t('Enter the count (whole number)')); return qty.focus(); }
+    if (q === null) { toast(t('Enter the count (whole number)'), 'err'); return qty.focus(); }
     if (!await bigQtyOk(q)) return qty.focus();
     const same = mine.filter(e => e.sku === s && (e.loc || '') === loc);
     if (same.length) {
@@ -967,7 +975,13 @@ window.addEventListener('online', () => { updateChip(); sync(); });
 window.addEventListener('offline', updateChip);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 setInterval(sync, 30000);
-if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if ('serviceWorker' in navigator) {
+  const hadSW = !!navigator.serviceWorker.controller; let pendingReload = false;
+  const tryReload = () => { const a = document.activeElement; if (a && a.tagName === 'INPUT' && a.value) { pendingReload = true; return; } location.reload(); };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW) tryReload(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && pendingReload) location.reload(); });
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {}));
+}
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 render(); updateChip();
