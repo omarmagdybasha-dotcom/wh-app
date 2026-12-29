@@ -70,7 +70,7 @@ input:focus,select:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3
 .tabs .rf{flex:0 0 46px;font-size:19px}
 .list .row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}
 .row .grow{flex:1}
-.row .sku{font-weight:700;font-size:18px;word-break:break-all}
+.row .sku,.card .sku{font-weight:700;font-size:18px;word-break:break-all}
 .row .loc{display:inline-block;font-family:ui-monospace,Menlo,monospace;font-weight:700;background:var(--loc);color:var(--loc-ink);border-radius:6px;padding:2px 7px;font-size:15px;margin-bottom:3px}
 .row input.qty{width:84px;flex:0 0 84px;text-align:center;padding:10px 6px}
 .row.sel{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri)}
@@ -132,8 +132,8 @@ input.bad{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-soft)}
 
 <script>
 'use strict';
-const VERSION = '2.4.0';
-const DEMO_VER = 4;   // bump to reset everyone's demo data
+const VERSION = '2.5.0';
+const DEMO_VER = 5;   // bump to reset everyone's demo data
 // Modules shown on the home screen. Phase 1 = stock take only. Set pick/label to true to switch them on.
 const MODULES = {count:true, pick:false, label:false};
 const IC = {
@@ -202,7 +202,13 @@ const AR = {
   'Enter the qty to label':'اكتب الكمية المطلوب لصقها', 'Only {n} left to label':'متبقي {n} فقط للصق', 'Enter the qty labelled':'اكتب الكمية الملصوقة',
   'Box no.: use numbers like 65, 65-67 or 65,67':'رقم الصندوق: استخدم أرقام مثل 65 أو 65-67 أو 65,67', 'No box number?':'بدون رقم صندوق؟', 'Save without a box number?':'الحفظ بدون رقم صندوق؟',
   '{sku}: {n} pcs labelled in {d}':'{sku}: تم لصق {n} قطعة في {d}', 'Cancel this job?':'تلغي هذه المهمة؟', 'The timing for {sku} will not be saved.':'لن يتم حفظ وقت {sku}.', 'Cancel job':'إلغاء المهمة',
-  'Version {v}':'إصدار {v}', 'The supervisor cleared all earlier counts. Start counting fresh.':'المشرف مسح كل العدّ السابق. ابدأ العد من جديد.', 'SKU must be one letter + 3 numbers, e.g. T002':'كود الصنف حرف واحد + 3 أرقام، مثال T002',
+  'Version {v}':'إصدار {v}', 'Recount':'إعادة عد', 'Audit':'مراجعة عشوائية', 'Search':'بحث', 'Third':'العدّة الثالثة', 'Count':'عد', 'Whole warehouse':'المخزن كله',
+  'Count each line again. You will not see the first count.':'اعِد عد كل سطر. لن ترى العدد الأول.', 'Random check: count each line exactly.':'مراجعة عشوائية: اعِد عد كل سطر بدقة.',
+  'These SKUs were not found in the first count. Search the warehouse: if you find one, choose where and count it; if not, tap Not found.':'هذه الأصناف لم تُعد في الجرد الأول. ابحث عنها في المخزن: لو وجدتها اختر مكانها واعدّها، ولو لم تجدها اضغط «غير موجود».',
+  'Final count for SKUs that still disagree. Your count is final.':'العد النهائي للأصناف التي ما زالت مختلفة. عدّك هو النهائي.',
+  '{d} of {n} done':'تم {d} من {n}', 'All lines done ✔ Tell your supervisor.':'تم كل السطور ✔ أبلغ المشرف.', 'No lines in this batch yet. Tap ↻ to update.':'لا توجد سطور في هذه الدفعة بعد. اضغط ↻ للتحديث.',
+  'To count {n}':'للعد {n}', 'Done {n}':'تم {n}', 'Not in this list':'غير موجود في القائمة', 'Where did you find it?':'وجدته فين؟',
+  'Choose where you found it, or tap Not found':'اختر المكان اللي لقيته فيه، أو اضغط غير موجود', 'Not found?':'غير موجود؟', '{s} will be recorded as not found anywhere (0).':'سيتم تسجيل {s} كغير موجود (0).', 'The supervisor cleared all earlier counts. Start counting fresh.':'المشرف مسح كل العدّ السابق. ابدأ العد من جديد.', 'SKU must be one letter + 3 numbers, e.g. T002':'كود الصنف حرف واحد + 3 أرقام، مثال T002',
   'Letter {l} is not in the master list letters ({all})':'الحرف {l} غير موجود في حروف الماستر ({all})', 'SKU format is not letter + 3 numbers':'كود الصنف ليس حرف + 3 أرقام', 'SKU letter {l} is not in SKU Letters':'حرف الصنف {l} غير موجود في قائمة الحروف', 'Supervisor view (demo)':'شاشة المشرف (تجريبي)', 'Stands in for the Google Sheet':'بديل عن Google Sheet', 'Batches':'الدفعات', 'Locations':'الأماكن', 'Results':'النتائج',
   'Each batch: one area, one person. Changes reach the phones the next time they refresh.':'كل دفعة: منطقة واحدة وشخص واحد. التغييرات تصل للموبايلات عند التحديث.',
   'replaces {b}':'بدلًا من {b}', 'Assigned to':'مخصصة لـ', 'Anyone':'أي شخص', 'Status':'الحالة', 'Open':'مفتوحة', 'Closed':'مقفولة', 'Add a batch':'إضافة دفعة', 'Area':'المنطقة',
@@ -322,7 +328,9 @@ function demoData(){
   const L = (line, sku, cs, fn, name, mode, upc, qty, target, bin, extra) => Object.assign({line, sku, cs, fn, name, mode, upc, qty, target, bin, bins:'',
     basePicked:0, baseLabelled:0, baseDone:false, picks:[]}, extra || {});
   return {pickers:['Ahmed', 'Mahmoud', 'Sara', 'Youssef'], pickersAr:{Ahmed:'أحمد', Mahmoud:'محمود', Sara:'سارة', Youssef:'يوسف'},
-    batches:[{id:'2612-A01', area:'A01', assigned:'Ahmed'}, {id:'2612-A02', area:'A02', assigned:'Sara'}, {id:'2612-B01', area:'B01', assigned:'Mahmoud'}, {id:'2612-A01-R', area:'A01', assigned:'Sara', replaces:'2612-A01'}],
+    batches:[{id:'2612-A01', area:'A01', assigned:'Ahmed'}, {id:'2612-A02', area:'A02', assigned:'Sara'}, {id:'2612-B01', area:'B01', assigned:'Mahmoud'}, {id:'2612-A01-R', area:'A01', assigned:'Sara', replaces:'2612-A01', type:'Recount'}, {id:'2612-SEARCH', area:'ALL', assigned:'Youssef', type:'Search'}],
+    tasks:[{id:'R1', batch:'2612-A01-R', type:'Recount', loc:'A01-01-001', sku:'M121', desc:'Selfie stick R1S black'}, {id:'R2', batch:'2612-A01-R', type:'Recount', loc:'A01-02-002', sku:'T747', desc:'Kids drawing board'},
+      {id:'S1', batch:'2612-SEARCH', type:'Search', loc:'', sku:'B123', desc:'Waist bag unicorn'}],
     skuLetters:['B', 'E', 'G', 'H', 'M', 'S', 'T'],
     locations:['A01', 'A02', 'B01'].flatMap(a => [1, 2, 3].flatMap(r => [1, 2, 3].map(sh => ({loc:`${a}-0${r}-00${sh}`, area:a})))),
     demoVer:DEMO_VER, fetchedAt:Date.now(), shipments:{
@@ -451,7 +459,7 @@ async function refresh(manual){
       events = events.filter(e => e.type !== 'count' && !(e.type === 'void' && gone.has(e.ref))); saveEvents();
       toast(t('The supervisor cleared all earlier counts. Start counting fresh.'));
     }
-    cache = {pickers:r.pickers || [], pickersAr:r.pickersAr || {}, batches:r.batches || [], locations:r.locations || [], skuLetters:r.skuLetters || [], countsRound:round, shipments:r.shipments || {}, fetchedAt:t0};
+    cache = {pickers:r.pickers || [], pickersAr:r.pickersAr || {}, batches:r.batches || [], tasks:r.tasks || [], locations:r.locations || [], skuLetters:r.skuLetters || [], countsRound:round, shipments:r.shipments || {}, fetchedAt:t0};
     store.set('cache', cache); prune(); lastError = '';
     if (manual) toast(t('Data updated'));
     return true;
@@ -553,7 +561,7 @@ function renderSetup(app, mode){
     const name = $('#sPicker').value.trim();
     const list = name ? myBatches(name) : [];
     box.innerHTML = !name ? `<div class="sub">${t('Choose your name to see your batches.')}</div>`
-      : list.length ? `<div class="sub">${t('Your batches:')}</div><div class="chips">${list.map(b => `<button class="chipbtn" data-id="${esc(b.id)}"><bdi>${esc(b.id)}</bdi><small>${t('Area {a}', {a:esc(b.area)})}</small></button>`).join('')}</div>`
+      : list.length ? `<div class="sub">${t('Your batches:')}</div><div class="chips">${list.map(b => `<button class="chipbtn" data-id="${esc(b.id)}"><bdi>${esc(b.id)}</bdi><small>${b.type && b.type !== 'Count' ? t(b.type) + ' · ' : ''}${b.area === 'ALL' ? t('Whole warehouse') : t('Area {a}', {a:esc(b.area)})}</small></button>`).join('')}</div>`
       : `<div class="note warn" style="margin:12px 0 0">${t('No open batch is assigned to you. Ask your supervisor, then tap ↻ Update data.')}</div>`;
     box.querySelectorAll('.chipbtn').forEach(b => b.onclick = () => { sId.value = b.dataset.id; });
   };
@@ -590,6 +598,7 @@ function renderCount(app){
   const batches = cache.batches || [];
   const batch = batches.find(b => b.id.toUpperCase() === session.id.toUpperCase());
   const closed = batches.length > 0 && (!batch || (batch.assigned && batch.assigned.toUpperCase() !== session.picker.toUpperCase()));
+  if (batch && batch.type && batch.type !== 'Count' && !closed) return renderTasks(app, batch);
   const area = batch ? batch.area : '';
   const allLocs = cache.locations || [];
   const locs = allLocs.filter(l => !area || l.area.toUpperCase() === area.toUpperCase()).map(l => l.loc).sort((a, b) => a.localeCompare(b, undefined, {numeric:true}));
@@ -657,6 +666,68 @@ function renderCount(app){
     if (await confirmM(t('Undo this count?'), t('{sku}: {q} pcs will be removed from the batch.', {sku:esc(e.sku), q:e.qty}), t('Undo count'), true)) {
       addEvent({type:'void', ref:e.id}); renderCount(app);
     }
+  });
+}
+
+/* ---------- recount / audit / search / 3rd count: a blind checklist ----------
+   The phone gets only location + SKU + description: never the first count or the Edara quantity. */
+function renderTasks(app, batch){
+  const voided = voidSet();
+  const mineEv = events.filter(e => e.type === 'count' && e.batch === session.id && !voided.has(e.id));
+  const all = (cache.tasks || []).filter(x => x.batch.toUpperCase() === batch.id.toUpperCase());
+  const isSearch = x => x.type === 'Search';
+  const doneBy = x => mineEv.filter(e => e.sku === x.sku && (isSearch(x) || (e.loc || '').toUpperCase() === (x.loc || '').toUpperCase()));
+  const tasks = all.map(x => Object.assign({ev:doneBy(x)}, x)).map(x => Object.assign(x, {isDone:x.done || x.ev.length > 0}));
+  const byLoc = (a, b) => (a.loc || '~').localeCompare(b.loc || '~', undefined, {numeric:true}) || a.sku.localeCompare(b.sku);
+  const todo = tasks.filter(x => !x.isDone).sort(byLoc), done = tasks.filter(x => x.isDone).sort(byLoc);
+  const q = ui.q.trim().toUpperCase();
+  const match = x => !q || [x.sku, x.loc, x.desc].some(v => String(v || '').toUpperCase().includes(q));
+  const allLocs = (cache.locations || []).map(l => l.loc).sort((a, b) => a.localeCompare(b, undefined, {numeric:true}));
+  setTitle(t(batch.type), `${pn(session.picker)} · ${iso(batch.id)}`);
+  const intro = {Recount:'Count each line again. You will not see the first count.', Audit:'Random check: count each line exactly.', Search:'These SKUs were not found in the first count. Search the warehouse: if you find one, choose where and count it; if not, tap Not found.', Third:'Final count for SKUs that still disagree. Your count is final.'}[batch.type] || '';
+  const row = x => isSearch(x)
+    ? `<div class="card" data-task="${esc(x.id)}"><div class="sku">${esc(x.sku)}</div><div class="muted">${esc(x.desc)}</div>
+        <div class="two" style="margin-top:8px"><select class="tloc"><option value="">${t('Where did you find it?')}</option>${allLocs.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('')}</select>
+        <input class="qty tq" type="number" inputmode="numeric" min="0" placeholder="${t('Qty')}"></div>
+        <div class="two"><button class="btn primary sm tsave" style="margin-top:8px">${t('Save')}</button><button class="btn sm tnf" style="margin-top:8px">${t('Not found')}</button></div></div>`
+    : `<div class="row" data-task="${esc(x.id)}"><div class="grow"><div class="loc">${esc(x.loc)}</div><div class="sku">${esc(x.sku)}</div><div class="muted">${esc(x.desc)}</div></div>
+        <input class="qty tq" type="number" inputmode="numeric" min="0" placeholder="${t('Qty')}"><button class="btn primary sm tsave">${t('Save')}</button></div>`;
+  const drow = x => `<div class="row"><div class="grow">${x.loc ? `<div class="loc">${esc(x.loc)}</div>` : ''}<div class="sku">${esc(x.sku)}</div>
+      <div class="muted">${x.ev.length ? x.ev.map(e => (e.loc === 'NOT FOUND' ? t('Not found') : esc(e.loc)) + ' · ' + clock(e.at)).join(' / ') : t('✓ sent')}</div></div>
+      <div class="qtybig">${x.ev.length ? x.ev.reduce((a, e) => a + e.qty, 0) : '✓'}</div>${x.ev.length ? `<button class="btn sm" data-void="${esc(x.ev[x.ev.length - 1].id)}">${t('Undo')}</button>` : ''}</div>`;
+  app.innerHTML = `
+    <div class="note">${t(intro)}</div>
+    <div class="card" style="padding:10px 14px"><b>${t('{d} of {n} done', {d:done.length, n:tasks.length})}</b>
+      <div style="height:8px;background:var(--soft);border-radius:6px;margin-top:6px"><div style="height:8px;border-radius:6px;background:var(--ok);width:${tasks.length ? Math.round(done.length / tasks.length * 100) : 0}%"></div></div></div>
+    ${!todo.length && tasks.length ? `<div class="note ok"><span>${t('All lines done ✔ Tell your supervisor.')}</span></div>` : ''}
+    ${!tasks.length ? `<div class="note warn">${t('No lines in this batch yet. Tap ↻ to update.')}</div>` : ''}
+    ${scanField(`<input id="q" class="search" placeholder="${t('Search SKU, FNSKU or bin')}" value="${esc(ui.q)}" autocomplete="off" autocapitalize="characters">`, 'q')}
+    <div class="tabs"><button data-tab="todo" class="${ui.tab === 'todo' ? 'on' : ''}">${t('To count {n}', {n:todo.length})}</button>
+      <button data-tab="done" class="${ui.tab === 'done' ? 'on' : ''}">${t('Done {n}', {n:done.length})}</button><button class="rf" id="rf" title="Update">↻</button></div>
+    <div class="list">${(ui.tab === 'todo' ? todo.filter(match).map(row) : done.filter(match).map(drow)).join('') || `<div class="empty">${t(q ? 'No match' : 'Nothing here')}</div>`}</div>`;
+  wireWork(app, () => renderTasks(app, batch), () => {
+    const m = todo.filter(match);
+    if (m.length === 1) { const i = app.querySelector(`[data-task="${CSS.escape(m[0].id)}"] .tq`); if (i) i.focus(); }
+    else if (!m.length) toast(t('Not in this list'), 'err');
+  });
+  const save = async (x, loc, qv) => {
+    const n = toInt(qv);
+    if (n === null) return toast(t('Enter the count (whole number)'), 'err');
+    if (!await bigQtyOk(n)) return;
+    const la = (cache.locations || []).find(l => l.loc.toUpperCase() === String(loc).toUpperCase());
+    addEvent({type:'count', batch:session.id, sku:x.sku, qty:n, loc, area:la ? la.area : (batch.area === 'ALL' ? '' : batch.area), round:cache.countsRound || ''});
+    toast(t('Saved {s}: {q}', {s:x.sku, q:n})); ui.q = ''; ui.focus = wedge(); renderTasks(app, batch);
+  };
+  app.querySelectorAll('[data-task]').forEach(el => {
+    const x = todo.find(y => y.id === el.dataset.task); if (!x) return;
+    const qi = el.querySelector('.tq'), sv = el.querySelector('.tsave'), sl = el.querySelector('.tloc'), nf = el.querySelector('.tnf');
+    const go = () => { if (sl && !sl.value) return toast(t('Choose where you found it, or tap Not found'), 'err'); save(x, sl ? sl.value : x.loc, qi.value); };
+    sv.onclick = go; qi.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+    if (nf) nf.onclick = async () => { if (await confirmM(t('Not found?'), t('{s} will be recorded as not found anywhere (0).', {s:esc(x.sku)}), t('Not found'))) save(x, 'NOT FOUND', 0); };
+  });
+  app.querySelectorAll('[data-void]').forEach(b => b.onclick = async () => {
+    const e = events.find(y => y.id === b.dataset.void);
+    if (await confirmM(t('Undo this count?'), t('{sku}: {q} pcs will be removed from the batch.', {sku:esc(e.sku), q:e.qty}), t('Undo count'), true)) { addEvent({type:'void', ref:e.id}); renderTasks(app, batch); }
   });
 }
 
